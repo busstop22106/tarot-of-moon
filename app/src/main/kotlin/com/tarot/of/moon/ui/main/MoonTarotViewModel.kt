@@ -261,7 +261,7 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateNoteDraft(note: String) {
-        _uiState.update { it.copy(noteDraft = note.take(140)) }
+        _uiState.update { it.copy(noteDraft = MoonArchivePolicy.clampNote(note)) }
     }
 
     fun saveCurrentReading() {
@@ -270,7 +270,7 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(showArchiveFullDialog = true) }
             return
         }
-        val updated = result.copy(userNote = _uiState.value.noteDraft.trim())
+        val updated = result.copy(userNote = MoonArchivePolicy.clampNote(_uiState.value.noteDraft).trim())
         viewModelScope.launch {
             val saved = repository.saveReading(updated)
             _uiState.update {
@@ -371,7 +371,7 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
                 focusedCardIndex = 1,
                 isSavedToArchive = true,
                 openedFromArchive = true,
-                noteDraft = reading.userNote,
+                noteDraft = MoonArchivePolicy.clampNote(reading.userNote),
             )
         }
     }

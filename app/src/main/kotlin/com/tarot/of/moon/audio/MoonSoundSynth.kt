@@ -104,116 +104,121 @@ object MoonSoundSynth {
     }
 
     private fun renderShuffleWeave(): ShortArray {
-        val dur = 1.18
+        val dur = 1.24
         val totalSamples = (SAMPLE_RATE * dur).roundToInt()
         val buf = DoubleArray(totalSamples)
-        val rng = Random(9421)
+        val rng = Random(7803)
 
-        // Small, thin paper page-flip cadence ("사락사락-사락"):
-        // gentle opening brush -> quick cascade of thin pages -> soft settling flips
-        val leafTimes = doubleArrayOf(
-            0.055, 0.118, 0.172, 0.218, 0.258, 0.295, 0.333, 0.373,
-            0.418, 0.468, 0.525,
-            0.665, 0.742, 0.832, 0.935,
+        // Two-stage high-pass (~1.85–2.1 kHz) removes all dull "탁탁" low-mid thuds,
+        // while two-stage low-pass (~5.8 kHz) keeps it thin, silky paper ("샥-샥-샥") without harsh hiss.
+        val hp1 = BiquadFilter.highpass(freq = 1850.0, q = 0.707)
+        val hp2 = BiquadFilter.highpass(freq = 2100.0, q = 0.707)
+        val lp1 = BiquadFilter.lowpass(freq = 5800.0, q = 0.707)
+        val lp2 = BiquadFilter.lowpass(freq = 6400.0, q = 0.707)
+
+        // Brisk, airy thin-paper slide strokes ("샥-샥-샥-샥-사아악")
+        // (startSec, attackSec, decaySec, weight, shimmerHz)
+        val strokes = arrayOf(
+            doubleArrayOf(0.06, 0.012, 0.042, 0.62, 54.0),
+            doubleArrayOf(0.21, 0.011, 0.044, 0.80, 58.0),
+            doubleArrayOf(0.36, 0.011, 0.046, 0.94, 62.0),
+            doubleArrayOf(0.51, 0.012, 0.045, 0.88, 56.0),
+            doubleArrayOf(0.67, 0.013, 0.048, 0.74, 50.0),
+            doubleArrayOf(0.84, 0.020, 0.095, 0.56, 42.0), // Delicate trailing fan sweep
         )
 
-        for ((idx, startSec) in leafTimes.withIndex()) {
-            // Dynamic curve: soft start, brisk middle riffle, delicate tapering tail
-            val progress = idx.toDouble() / (leafTimes.size - 1)
-            val contour = when {
-                idx == 0 -> 0.52
-                idx <= 10 -> 0.72 + 0.28 * sin(PI * (idx / 10.0))
-                else -> 0.78 - 0.12 * (idx - 11)
-            }
-            val jitterSec = (rng.nextDouble() - 0.5) * 0.004
-            val leafStart = ((startSec + jitterSec) * SAMPLE_RATE).roundToInt().coerceAtLeast(0)
-
-            // Per-leaf thin-paper resonances (each thin sheet has slightly distinct pitch)
-            val snapFreq = 3200.0 + rng.nextDouble() * 1400.0 - progress * 250.0
-            val airFreq = 1950.0 + rng.nextDouble() * 850.0
-
-            // Dedicated biquad bandpass state per leaf so frequency stays ultra crisp & natural
-            val omegaSnap = 2.0 * PI * snapFreq / SAMPLE_RATE
-            val alphaSnap = sin(omegaSnap) / (2.0 * 2.3)
-            val b0S = alphaSnap
-            val b2S = -alphaSnap
-            val a0S = 1.0 + alphaSnap
-            val a1S = -2.0 * cos(omegaSnap)
-            val a2S = 1.0 - alphaSnap
-
-            val omegaAir = 2.0 * PI * airFreq / SAMPLE_RATE
-            val alphaAir = sin(omegaAir) / (2.0 * 1.15)
-            val b0A = alphaAir
-            val b2A = -alphaAir
-            val a0A = 1.0 + alphaAir
-            val a1A = -2.0 * cos(omegaAir)
-            val a2A = 1.0 - alphaAir
-
-            var x1S = 0.0; var x2S = 0.0; var y1S = 0.0; var y2S = 0.0
-            var x1A = 0.0; var x2A = 0.0; var y1A = 0.0; var y2A = 0.0
-
-            val leafSamples = (SAMPLE_RATE * 0.088).roundToInt()
-            val snapAttack = 0.0018
-            val snapDecay = 0.0068 + rng.nextDouble() * 0.0018
-            val airAttack = 0.0060
-            val airDecay = 0.022 + rng.nextDouble() * 0.006
-            val microClickOffset = (SAMPLE_RATE * (0.0020 + rng.nextDouble() * 0.0025)).roundToInt()
-
-            for (j in 0 until leafSamples) {
-                val outIdx = leafStart + j
-                if (outIdx >= totalSamples) break
-                val dt = j.toDouble() / SAMPLE_RATE
-
-                // White excitation + gentle thin-paper fiber impulse near edge release
-                var exc = rng.nextDouble(-1.0, 1.0)
-                if (j == 2 || j == microClickOffset) {
-                    exc += if (j == 2) 0.55 else -0.35
-                }
-
-                val outS = (b0S * exc + b2S * x2S - a1S * y1S - a2S * y2S) / a0S
-                x2S = x1S; x1S = exc; y2S = y1S; y1S = outS
-
-                val outA = (b0A * exc + b2A * x2A - a1A * y1A - a2A * y2A) / a0A
-                x2A = x1A; x1A = exc; y2A = y1A; y1A = outA
-
-                val snapEnv = (if (dt < snapAttack) sin((PI / 2.0) * (dt / snapAttack)) else 1.0) *
-                    exp(-dt / snapDecay)
-                val airEnv = (if (dt < airAttack) sin((PI / 2.0) * (dt / airAttack)) else 1.0) *
-                    exp(-dt / airDecay)
-
-                // Balanced blend: light thin-paper flick (0.20) + silky page-sweep body (0.28)
-                val sample = (outS * snapEnv * 0.20 + outA * airEnv * 0.28) * contour
-                buf[outIdx] += sample
-            }
-        }
-
-        // Clean high-pass (>~950 Hz) + gentle upper air roll-off (<~8.5 kHz) for thin delicate paper
-        var prevIn = 0.0
-        var hpOut = 0.0
-        var lpOut = 0.0
         var maxAbs = 0.0
-        val fadeInSamples = (SAMPLE_RATE * 0.008).roundToInt()
-        for (i in buf.indices) {
-            val raw = buf[i]
-            hpOut = 0.87 * (hpOut + raw - prevIn)
-            prevIn = raw
-            lpOut = lpOut * 0.34 + hpOut * 0.66
+        val fadeInSamples = (SAMPLE_RATE * 0.012).roundToInt()
+        for (i in 0 until totalSamples) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val white = rng.nextDouble(-1.0, 1.0)
+            val thinPaper = lp2.process(lp1.process(hp2.process(hp1.process(white))))
+
+            var env = 0.0
+            for (s in strokes) {
+                val start = s[0]
+                val attack = s[1]
+                val decay = s[2]
+                val weight = s[3]
+                val shimmerHz = s[4]
+                val dt = t - start
+                if (dt > 0.0 && dt < attack + decay * 6.0) {
+                    val attEnv = if (dt < attack) sin((PI / 2.0) * (dt / attack)) else 1.0
+                    val decEnv = exp(-maxOf(0.0, dt - attack * 0.5) / decay)
+                    val shimmer = 0.88 + 0.12 * sin(2.0 * PI * shimmerHz * dt)
+                    env += attEnv * decEnv * shimmer * weight
+                }
+            }
+
             val startFade = if (i < fadeInSamples) i.toDouble() / fadeInSamples else 1.0
-            val filtered = lpOut * startFade
-            buf[i] = filtered
-            val a = kotlin.math.abs(filtered)
+            val sample = thinPaper * env * startFade
+            buf[i] = sample
+            val a = kotlin.math.abs(sample)
             if (a > maxAbs) maxAbs = a
         }
 
-        // Normalize gently to nocturnal card-flip loudness (~0.30 peak)
+        // Gentle nocturnal loudness (~0.135 peak) so thin paper rustle stays calm and refined
         if (maxAbs > 1e-6) {
-            val gain = 0.30 / maxAbs
+            val gain = 0.135 / maxAbs
             for (i in buf.indices) {
                 buf[i] *= gain
             }
         }
 
         return finalizeSamples(buf)
+    }
+
+    private class BiquadFilter(
+        private val b0: Double,
+        private val b1: Double,
+        private val b2: Double,
+        private val a0: Double,
+        private val a1: Double,
+        private val a2: Double,
+    ) {
+        private var x1 = 0.0
+        private var x2 = 0.0
+        private var y1 = 0.0
+        private var y2 = 0.0
+
+        fun process(x: Double): Double {
+            val y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0
+            x2 = x1
+            x1 = x
+            y2 = y1
+            y1 = y
+            return y
+        }
+
+        companion object {
+            fun highpass(freq: Double, q: Double): BiquadFilter {
+                val omega = 2.0 * PI * freq / SAMPLE_RATE
+                val cosW = cos(omega)
+                val alpha = sin(omega) / (2.0 * q)
+                return BiquadFilter(
+                    b0 = (1.0 + cosW) / 2.0,
+                    b1 = -(1.0 + cosW),
+                    b2 = (1.0 + cosW) / 2.0,
+                    a0 = 1.0 + alpha,
+                    a1 = -2.0 * cosW,
+                    a2 = 1.0 - alpha,
+                )
+            }
+
+            fun lowpass(freq: Double, q: Double): BiquadFilter {
+                val omega = 2.0 * PI * freq / SAMPLE_RATE
+                val cosW = cos(omega)
+                val alpha = sin(omega) / (2.0 * q)
+                return BiquadFilter(
+                    b0 = (1.0 - cosW) / 2.0,
+                    b1 = 1.0 - cosW,
+                    b2 = (1.0 - cosW) / 2.0,
+                    a0 = 1.0 + alpha,
+                    a1 = -2.0 * cosW,
+                    a2 = 1.0 - alpha,
+                )
+            }
+        }
     }
 
     private fun renderCardPick(): ShortArray {

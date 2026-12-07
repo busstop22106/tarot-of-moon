@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -44,13 +46,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tarot.of.moon.audio.LocalMoonAudio
 import com.tarot.of.moon.domain.LocalMoonTheme
+import com.tarot.of.moon.domain.MoonArchivePolicy
 import com.tarot.of.moon.domain.TarotReadingResult
 import com.tarot.of.moon.domain.tarotElement
 import com.tarot.of.moon.ui.CARD_RATIO
@@ -75,6 +80,7 @@ fun ReadingResultScreen(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
     val moonAudio = LocalMoonAudio.current
     val theme = LocalMoonTheme.current
     val scroll = rememberScrollState()
@@ -642,27 +648,45 @@ fun ReadingResultScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    OutlinedTextField(
-                        value = noteDraft,
-                        onValueChange = onNoteChange,
-                        placeholder = {
-                            Text(
-                                text = "오늘 밤의 마음을 한 줄로 남겨 보세요",
-                                fontSize = 13.sp,
-                                color = MoonColors.MoonMuted,
-                            )
-                        },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = MoonColors.MoonCream,
-                            unfocusedTextColor = MoonColors.MoonCream,
-                            focusedBorderColor = MoonColors.CrescentGold.copy(alpha = 0.7f),
-                            unfocusedBorderColor = MoonColors.PearlLavender.copy(alpha = 0.25f),
-                            cursorColor = MoonColors.CrescentGold,
-                        ),
-                        shape = RoundedCornerShape(14.dp),
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val clampedDraft = MoonArchivePolicy.clampNote(noteDraft)
+                        OutlinedTextField(
+                            value = clampedDraft,
+                            onValueChange = { onNoteChange(MoonArchivePolicy.clampNote(it)) },
+                            placeholder = {
+                                Text(
+                                    text = "오늘 밤의 마음을 한 줄로 남겨 보세요",
+                                    fontSize = 13.sp,
+                                    color = MoonColors.MoonMuted,
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MoonColors.MoonCream,
+                                unfocusedTextColor = MoonColors.MoonCream,
+                                focusedBorderColor = MoonColors.CrescentGold.copy(alpha = 0.7f),
+                                unfocusedBorderColor = MoonColors.PearlLavender.copy(alpha = 0.25f),
+                                cursorColor = MoonColors.CrescentGold,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "${clampedDraft.length} / ${MoonArchivePolicy.MAX_NOTE_LENGTH}",
+                            fontSize = 11.sp,
+                            color = if (clampedDraft.length >= MoonArchivePolicy.MAX_NOTE_LENGTH) {
+                                MoonColors.CrescentGold
+                            } else {
+                                MoonColors.MoonMuted
+                            },
+                            modifier = Modifier.align(Alignment.End),
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

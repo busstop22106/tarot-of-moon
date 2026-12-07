@@ -29,6 +29,11 @@ data class ArchiveInsightsSummary(
 
 object MoonArchivePolicy {
     const val MAX_ARCHIVE_COUNT: Int = 100
+    // Matches the 2-line reflection preview width in ArchiveScreen on compact phones.
+    const val MAX_NOTE_LENGTH: Int = 45
+
+    fun clampNote(note: String): String =
+        note.replace('\r', ' ').replace('\n', ' ').take(MAX_NOTE_LENGTH)
 
     fun canSaveReading(
         currentReadings: List<TarotReadingResult>,

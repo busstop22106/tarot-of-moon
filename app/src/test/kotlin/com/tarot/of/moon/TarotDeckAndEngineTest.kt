@@ -168,6 +168,12 @@ class TarotDeckAndEngineTest {
         assertEquals(100, summary?.totalReadings)
         assertEquals(ReadingIntention.LOVE, summary?.topIntention)
         assertTrue((summary?.uprightPercent ?: -1) in 60..70)
+
+        assertEquals(45, MoonArchivePolicy.MAX_NOTE_LENGTH)
+        val longMultiline = "오늘\n밤\r달빛 " + "가".repeat(60)
+        val clamped = MoonArchivePolicy.clampNote(longMultiline)
+        assertEquals(MoonArchivePolicy.MAX_NOTE_LENGTH, clamped.length)
+        assertTrue(!clamped.contains('\n') && !clamped.contains('\r'))
     }
 
     @Test
