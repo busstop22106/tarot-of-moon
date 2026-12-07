@@ -67,11 +67,13 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     private fun prepareAsync() {
         val pool = soundPool ?: return
         scope.launch {
-            val oldSfxDir = File(appContext.cacheDir, "moon_sfx_v1")
-            if (oldSfxDir.exists()) {
-                oldSfxDir.deleteRecursively()
+            for (staleName in listOf("moon_sfx_v1", "moon_sfx_v2", "moon_sfx_v3")) {
+                val staleDir = File(appContext.cacheDir, staleName)
+                if (staleDir.exists()) {
+                    staleDir.deleteRecursively()
+                }
             }
-            val sfxDir = File(appContext.cacheDir, "moon_sfx_v2")
+            val sfxDir = File(appContext.cacheDir, "moon_sfx_v4")
             sfxDir.mkdirs()
             MoonSoundId.entries.forEach { sound ->
                 runCatching {
@@ -105,7 +107,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playShuffleWeave() {
-        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.72f, rate = 1.0f)
+        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.80f, rate = 1.0f)
     }
 
     override fun playCardPick(slotIndex: Int) {

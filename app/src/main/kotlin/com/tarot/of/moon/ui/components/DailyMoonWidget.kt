@@ -325,16 +325,18 @@ fun LunarAstrolabeOrbitWidget(
                     style = Stroke(width = 1.dp.toPx()),
                 )
 
-                // Inner dashed counter-tilted lunar track
+                // Inner dashed counter-tilted lunar track (phase wraps by exact multiples of dash period 14f)
                 val innerRx = rx * 0.72f
                 val innerRy = ry * 0.72f
+                val dashPeriodPx = 14f
+                val dashPhase = (starClock / (2f * PI.toFloat())) * dashPeriodPx * 5f
                 drawOval(
                     color = orbitLavender.copy(alpha = 0.26f),
                     topLeft = Offset(cx - innerRx, cy - innerRy),
                     size = androidx.compose.ui.geometry.Size(innerRx * 2f, innerRy * 2f),
                     style = Stroke(
                         width = 0.9.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f), phase = starClock * 12f),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f), phase = dashPhase),
                     ),
                 )
 
@@ -383,8 +385,8 @@ fun LunarAstrolabeOrbitWidget(
                     )
                 }
 
-                // Gentle drifting golden satellite along the inner track
-                val satAng = starClock * 1.15f
+                // Gentle drifting golden satellite along the inner track (exact 2π periodicity so loop never jumps)
+                val satAng = starClock
                 val sx = cx + innerRx * cos(satAng)
                 val sy = cy + innerRy * sin(satAng)
                 drawCircle(

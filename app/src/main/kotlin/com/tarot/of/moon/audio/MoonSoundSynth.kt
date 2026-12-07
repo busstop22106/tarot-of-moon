@@ -3,6 +3,7 @@ package com.tarot.of.moon.audio
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -103,55 +104,115 @@ object MoonSoundSynth {
     }
 
     private fun renderShuffleWeave(): ShortArray {
-        val dur = 1.16
-        val buf = DoubleArray((SAMPLE_RATE * dur).roundToInt())
-        val rng = Random(7803)
+        val dur = 1.18
+        val totalSamples = (SAMPLE_RATE * dur).roundToInt()
+        val buf = DoubleArray(totalSamples)
+        val rng = Random(9421)
 
-        // Two-stage high-pass (~1.8 kHz) + gentle low-pass (~5.8 kHz) isolates crisp papery card friction
-        // ("샥-샥-샥") while removing heavy low-frequency mud ("슉").
-        var prevWhite = 0.0
-        var hp1 = 0.0
-        var prevHp1 = 0.0
-        var hp2 = 0.0
-        var lp = 0.0
-
-        // 5 brisk card slides + 1 slightly longer gather brush as cards converge
-        val bursts = arrayOf(
-            doubleArrayOf(0.08, 0.024, 0.78),
-            doubleArrayOf(0.21, 0.024, 0.92),
-            doubleArrayOf(0.34, 0.024, 1.00),
-            doubleArrayOf(0.48, 0.025, 0.94),
-            doubleArrayOf(0.62, 0.025, 0.84),
-            doubleArrayOf(0.76, 0.048, 0.68),
+        // Small, thin paper page-flip cadence ("사락사락-사락"):
+        // gentle opening brush -> quick cascade of thin pages -> soft settling flips
+        val leafTimes = doubleArrayOf(
+            0.055, 0.118, 0.172, 0.218, 0.258, 0.295, 0.333, 0.373,
+            0.418, 0.468, 0.525,
+            0.665, 0.742, 0.832, 0.935,
         )
-        val attackSec = 0.0055
 
-        for (i in buf.indices) {
-            val t = i.toDouble() / SAMPLE_RATE
-            val white = rng.nextDouble(-1.0, 1.0)
-            hp1 = 0.78 * (hp1 + white - prevWhite)
-            prevWhite = white
-            hp2 = 0.80 * (hp2 + hp1 - prevHp1)
-            prevHp1 = hp1
-            lp = lp * 0.44 + hp2 * 0.56
-
-            var env = 0.0
-            for (b in bursts) {
-                val start = b[0]
-                val decay = b[1]
-                val weight = b[2]
-                val dt = t - start
-                if (dt > 0.0 && dt < decay * 7.0) {
-                    val attack = if (dt < attackSec) sin((PI / 2.0) * (dt / attackSec)) else 1.0
-                    val flutter = 0.82 + 0.18 * sin(2.0 * PI * 72.0 * dt)
-                    env += attack * exp(-dt / decay) * flutter * weight
-                }
+        for ((idx, startSec) in leafTimes.withIndex()) {
+            // Dynamic curve: soft start, brisk middle riffle, delicate tapering tail
+            val progress = idx.toDouble() / (leafTimes.size - 1)
+            val contour = when {
+                idx == 0 -> 0.52
+                idx <= 10 -> 0.72 + 0.28 * sin(PI * (idx / 10.0))
+                else -> 0.78 - 0.12 * (idx - 11)
             }
-            buf[i] += lp * env * 0.24
+            val jitterSec = (rng.nextDouble() - 0.5) * 0.004
+            val leafStart = ((startSec + jitterSec) * SAMPLE_RATE).roundToInt().coerceAtLeast(0)
+
+            // Per-leaf thin-paper resonances (each thin sheet has slightly distinct pitch)
+            val snapFreq = 3200.0 + rng.nextDouble() * 1400.0 - progress * 250.0
+            val airFreq = 1950.0 + rng.nextDouble() * 850.0
+
+            // Dedicated biquad bandpass state per leaf so frequency stays ultra crisp & natural
+            val omegaSnap = 2.0 * PI * snapFreq / SAMPLE_RATE
+            val alphaSnap = sin(omegaSnap) / (2.0 * 2.3)
+            val b0S = alphaSnap
+            val b2S = -alphaSnap
+            val a0S = 1.0 + alphaSnap
+            val a1S = -2.0 * cos(omegaSnap)
+            val a2S = 1.0 - alphaSnap
+
+            val omegaAir = 2.0 * PI * airFreq / SAMPLE_RATE
+            val alphaAir = sin(omegaAir) / (2.0 * 1.15)
+            val b0A = alphaAir
+            val b2A = -alphaAir
+            val a0A = 1.0 + alphaAir
+            val a1A = -2.0 * cos(omegaAir)
+            val a2A = 1.0 - alphaAir
+
+            var x1S = 0.0; var x2S = 0.0; var y1S = 0.0; var y2S = 0.0
+            var x1A = 0.0; var x2A = 0.0; var y1A = 0.0; var y2A = 0.0
+
+            val leafSamples = (SAMPLE_RATE * 0.088).roundToInt()
+            val snapAttack = 0.0018
+            val snapDecay = 0.0068 + rng.nextDouble() * 0.0018
+            val airAttack = 0.0060
+            val airDecay = 0.022 + rng.nextDouble() * 0.006
+            val microClickOffset = (SAMPLE_RATE * (0.0020 + rng.nextDouble() * 0.0025)).roundToInt()
+
+            for (j in 0 until leafSamples) {
+                val outIdx = leafStart + j
+                if (outIdx >= totalSamples) break
+                val dt = j.toDouble() / SAMPLE_RATE
+
+                // White excitation + gentle thin-paper fiber impulse near edge release
+                var exc = rng.nextDouble(-1.0, 1.0)
+                if (j == 2 || j == microClickOffset) {
+                    exc += if (j == 2) 0.55 else -0.35
+                }
+
+                val outS = (b0S * exc + b2S * x2S - a1S * y1S - a2S * y2S) / a0S
+                x2S = x1S; x1S = exc; y2S = y1S; y1S = outS
+
+                val outA = (b0A * exc + b2A * x2A - a1A * y1A - a2A * y2A) / a0A
+                x2A = x1A; x1A = exc; y2A = y1A; y1A = outA
+
+                val snapEnv = (if (dt < snapAttack) sin((PI / 2.0) * (dt / snapAttack)) else 1.0) *
+                    exp(-dt / snapDecay)
+                val airEnv = (if (dt < airAttack) sin((PI / 2.0) * (dt / airAttack)) else 1.0) *
+                    exp(-dt / airDecay)
+
+                // Balanced blend: light thin-paper flick (0.20) + silky page-sweep body (0.28)
+                val sample = (outS * snapEnv * 0.20 + outA * airEnv * 0.28) * contour
+                buf[outIdx] += sample
+            }
         }
 
-        // Trailing delicate moonbeam settle note as cards fan out
-        addGlassChime(buf, startSec = 0.86, freq = 1174.66, decaySec = 0.14, amp = 0.07)
+        // Clean high-pass (>~950 Hz) + gentle upper air roll-off (<~8.5 kHz) for thin delicate paper
+        var prevIn = 0.0
+        var hpOut = 0.0
+        var lpOut = 0.0
+        var maxAbs = 0.0
+        val fadeInSamples = (SAMPLE_RATE * 0.008).roundToInt()
+        for (i in buf.indices) {
+            val raw = buf[i]
+            hpOut = 0.87 * (hpOut + raw - prevIn)
+            prevIn = raw
+            lpOut = lpOut * 0.34 + hpOut * 0.66
+            val startFade = if (i < fadeInSamples) i.toDouble() / fadeInSamples else 1.0
+            val filtered = lpOut * startFade
+            buf[i] = filtered
+            val a = kotlin.math.abs(filtered)
+            if (a > maxAbs) maxAbs = a
+        }
+
+        // Normalize gently to nocturnal card-flip loudness (~0.30 peak)
+        if (maxAbs > 1e-6) {
+            val gain = 0.30 / maxAbs
+            for (i in buf.indices) {
+                buf[i] *= gain
+            }
+        }
+
         return finalizeSamples(buf)
     }
 

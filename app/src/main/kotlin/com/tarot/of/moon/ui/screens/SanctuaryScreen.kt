@@ -935,7 +935,7 @@ private fun PortalNightSkyVista(
         stars.forEachIndexed { i, (nx, ny, rDp) ->
             val sx = ((nx * w + shiftX * 0.35f) % w + w) % w
             val sy = ny * h
-            val twinkle = 0.35f + 0.65f * ((sin(starClock * (0.8f + (i % 4) * 0.3f) + i) + 1f) * 0.5f)
+            val twinkle = 0.35f + 0.65f * ((sin(starClock * (1 + (i % 3)) + i) + 1f) * 0.5f)
             drawCircle(
                 color = MoonColors.MoonCream.copy(alpha = twinkle * 0.85f),
                 radius = rDp.dp.toPx(),
