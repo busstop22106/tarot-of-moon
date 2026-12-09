@@ -45,6 +45,8 @@ import com.tarot.of.moon.core.designsystem.animation.LocalMoonAnimatedVisibility
 import com.tarot.of.moon.core.designsystem.animation.LocalMoonSharedTransitionScope
 import com.tarot.of.moon.core.designsystem.components.MonumentValleyWorld
 import com.tarot.of.moon.core.designsystem.components.MoonConfirmDialog
+import com.tarot.of.moon.core.designsystem.performance.LocalMoonPerformance
+import com.tarot.of.moon.core.designsystem.performance.MoonPerformanceProfile
 import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
 import com.tarot.of.moon.core.designsystem.theme.MoonThemes
@@ -85,11 +87,15 @@ fun MoonTarotRoot(
 
     val hostContext = LocalContext.current
     val appContext = hostContext.applicationContext
+    var performanceProfile by remember(appContext) {
+        mutableStateOf(MoonPerformanceProfile.detect(appContext))
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, viewModel) {
+    DisposableEffect(lifecycleOwner, viewModel, appContext) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPurchasesSilently()
+                performanceProfile = MoonPerformanceProfile.detect(appContext)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -118,6 +124,7 @@ fun MoonTarotRoot(
         LocalHapticFeedback provides effectiveHaptic,
         LocalMoonAudio provides audioEngine,
         LocalMoonTheme provides activeTheme,
+        LocalMoonPerformance provides performanceProfile,
     ) {
         Box(
             modifier = Modifier

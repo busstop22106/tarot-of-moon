@@ -17,9 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import kotlinx.coroutines.isActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import com.tarot.of.moon.core.designsystem.performance.LocalMoonPerformance
 import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
 import com.tarot.of.moon.core.designsystem.theme.MoonThemeSpec
@@ -95,6 +96,7 @@ fun MonumentValleyWorld(
     theme: MoonThemeSpec = LocalMoonTheme.current,
     modifier: Modifier = Modifier,
 ) {
+    val perf = LocalMoonPerformance.current
     val stars = remember {
         val rng = Random(20261203)
         List(44) { idx ->
@@ -240,29 +242,52 @@ fun MonumentValleyWorld(
         label = "auroraFactor",
     )
 
-    val infinite = rememberInfiniteTransition(label = "moon_world")
-    val breathe by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "breathe",
-    )
+    val activeStars = remember(stars, perf.starCount) { stars.take(perf.starCount) }
+    val activePetals = remember(petals, perf.sakuraCount) { petals.take(perf.sakuraCount) }
 
-    // Monotonic elapsed-time clock for non-eclipse themes (completely paused in Eclipse so background has zero animation)
-    var elapsedSec by remember { mutableDoubleStateOf(0.0) }
+    val activeBackgroundFps = when (phase) {
+        WorldPhase.RESULT,
+        WorldPhase.ARCHIVE,
+        WorldPhase.SETTINGS, -> perf.readingPhaseBackgroundFps
+        WorldPhase.SANCTUARY,
+        WorldPhase.SHUFFLE_DRAW,
+        WorldPhase.REVEAL, -> perf.targetBackgroundFps
+    }
+
+    val breatheState = if (perf.enableAmbientMotion && activeBackgroundFps > 0) {
+        val infinite = rememberInfiniteTransition(label = "moon_world")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "breathe",
+        )
+    } else {
+        remember { mutableFloatStateOf(0.5f) }
+    }
+
+    // Monotonic elapsed-time clock deferred to Canvas draw phase (avoids 60fps recomposition)
+    val elapsedSecState = remember { mutableDoubleStateOf(0.0) }
     val currentEclipseFactor by rememberUpdatedState(eclipseFactor)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(activeBackgroundFps, perf.enableAmbientMotion) {
+        if (!perf.enableAmbientMotion || activeBackgroundFps <= 0) return@LaunchedEffect
+        val minIntervalSec = if (activeBackgroundFps >= 60) 0.0 else 1.0 / activeBackgroundFps.toDouble()
         var lastNanos = withInfiniteAnimationFrameNanos { it }
+        var pendingDt = 0.0
         while (isActive) {
             val now = withInfiniteAnimationFrameNanos { it }
             val dt = ((now - lastNanos) / 1_000_000_000.0).coerceIn(0.0, 0.05)
             lastNanos = now
             val motionWeight = (1.0 - currentEclipseFactor).coerceIn(0.0, 1.0)
             if (motionWeight > 0.001) {
-                elapsedSec += dt * motionWeight
+                pendingDt += dt * motionWeight
+                if (pendingDt >= minIntervalSec) {
+                    elapsedSecState.doubleValue += pendingDt
+                    pendingDt = 0.0
+                }
             }
         }
     }
@@ -354,8 +379,8 @@ fun MonumentValleyWorld(
         val h = size.height
         val px = parallaxOffset.x
         val py = parallaxOffset.y
-        val tSec = elapsedSec
-        val bgBreathe = breathe * (1f - eclipseFactor) + 0.45f * eclipseFactor
+        val tSec = elapsedSecState.doubleValue
+        val bgBreathe = breatheState.value * (1f - eclipseFactor) + 0.45f * eclipseFactor
         val activeSparkleBoost = sparkleBoost * (1f - eclipseFactor)
 
         // 1. Deep nocturnal Monument Valley sky gradient
@@ -369,19 +394,21 @@ fun MonumentValleyWorld(
             ),
         )
 
-        // Atmospheric twilight mist bands
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    mistColor.copy(alpha = 0.14f + eclipseFactor * 0.10f + bgBreathe * 0.05f),
-                    Color.Transparent,
+        // Atmospheric twilight mist bands (skipped on low-spec/reduced to save GPU fill-rate)
+        if (perf.enableSubtleGlowLayers) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        mistColor.copy(alpha = 0.14f + eclipseFactor * 0.10f + bgBreathe * 0.05f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.5f + px * 8f, h * 0.72f),
+                    radius = w * 0.78f,
                 ),
-                center = Offset(w * 0.5f + px * 8f, h * 0.72f),
                 radius = w * 0.78f,
-            ),
-            radius = w * 0.78f,
-            center = Offset(w * 0.5f + px * 8f, h * 0.72f),
-        )
+                center = Offset(w * 0.5f + px * 8f, h * 0.72f),
+            )
+        }
 
         // Theme Effect A: Undulating Northern Lights Aurora Curtains
         if (auroraFactor > 0.01f) {
@@ -392,11 +419,13 @@ fun MonumentValleyWorld(
                 px = px,
                 alphaFactor = auroraFactor,
                 path = auroraPath,
+                ribbonCount = perf.auroraRibbons,
+                steps = perf.auroraSteps,
             )
         }
 
         // 2. Starfield & Constellation Threads (twinkling softly only in Starlight; steady in Eclipse/Sakura/Aurora)
-        for (star in stars) {
+        for (star in activeStars) {
             val sx = star.nx * w + px * 6f
             val sy = star.ny * h + py * 6f
             val rawTwinkle = 0.35f + 0.65f * ((sin(continuousRad(tSec, star.speed.toDouble(), star.phase)) + 1f) * 0.5f)
@@ -421,7 +450,7 @@ fun MonumentValleyWorld(
         }
 
         // Theme Effect S: Graceful Diagonal Shooting Stars for Midnight Moon (Starlight)
-        if (starlightFactor > 0.01f) {
+        if (starlightFactor > 0.01f && perf.enableAmbientMotion) {
             drawShootingStars(
                 w = w,
                 h = h,
@@ -439,143 +468,146 @@ fun MonumentValleyWorld(
         drawConstellation(w, h, px, py, ringSecondary)
 
         // 3. Sculptural Glowing Moon / Total Eclipse + Rotating Astrolabe Rings
-        val moonCenter = Offset(w * 0.5f + px * 14f, h * moonYFraction + py * 12f)
-        val sparkleWave = (sin(continuousRad(tSec, 6.5)) + 1f) * 0.5f
-        val secondaryWave = (sin(continuousRad(tSec, 11.0, 1.2f)) + 1f) * 0.5f
-        val pulseScale = 1f + activeSparkleBoost * (0.045f * sparkleWave)
-        val baseMoonR = (w * 0.115f).coerceIn(34.dp.toPx(), 54.dp.toPx()) * moonScale * pulseScale
+        // Skipped completely when hidden (e.g. Sanctuary uses its own top crescent) to avoid offscreen saveLayer
+        if (moonAlpha > 0.01f) {
+            val moonCenter = Offset(w * 0.5f + px * 14f, h * moonYFraction + py * 12f)
+            val sparkleWave = (sin(continuousRad(tSec, 6.5)) + 1f) * 0.5f
+            val secondaryWave = (sin(continuousRad(tSec, 11.0, 1.2f)) + 1f) * 0.5f
+            val pulseScale = 1f + activeSparkleBoost * (0.045f * sparkleWave)
+            val baseMoonR = (w * 0.115f).coerceIn(34.dp.toPx(), 54.dp.toPx()) * moonScale * pulseScale
 
-        // Outer lunar halo
-        val haloRadius = baseMoonR * (3.8f + activeSparkleBoost * (0.55f * sparkleWave) + eclipseFactor * 0.45f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    haloPrimary.copy(
-                        alpha = ((0.30f + bgBreathe * 0.08f) + activeSparkleBoost * (0.16f + 0.16f * sparkleWave) + eclipseFactor * 0.12f).coerceIn(0f, 0.78f) * moonAlpha,
-                    ),
-                    haloSecondary.copy(alpha = (0.11f + activeSparkleBoost * 0.08f * secondaryWave) * moonAlpha),
-                    Color.Transparent,
-                ),
-                center = moonCenter,
-                radius = haloRadius,
-            ),
-            radius = haloRadius,
-            center = moonCenter,
-        )
-
-        // Rotating geometric astrolabe rings around moon (completely static in Eclipse)
-        rotate(degrees = ((tSec * 3.0) % 360.0).toFloat(), pivot = moonCenter) {
-            drawCircle(
-                color = ringPrimary.copy(alpha = (0.24f + activeSparkleBoost * (0.26f * sparkleWave)) * moonAlpha),
-                radius = baseMoonR * 1.55f,
-                center = moonCenter,
-                style = Stroke(width = (1f + activeSparkleBoost * 0.45f).dp.toPx()),
-            )
-            drawCircle(
-                color = ringSecondary.copy(alpha = (0.16f + activeSparkleBoost * (0.22f * secondaryWave)) * moonAlpha),
-                radius = baseMoonR * 1.95f,
-                center = moonCenter,
-                style = Stroke(width = 0.8.dp.toPx()),
-            )
-            // Orbiting tiny moonstones
-            for (i in 0 until 3) {
-                val a = i * (2f * PI.toFloat() / 3f)
-                val ox = moonCenter.x + cos(a) * baseMoonR * 1.55f
-                val oy = moonCenter.y + sin(a) * baseMoonR * 1.55f
-                drawCircle(
-                    color = ringPrimary.copy(alpha = (0.76f + activeSparkleBoost * 0.24f) * moonAlpha),
-                    radius = (2.2f + activeSparkleBoost * (1.1f * sparkleWave)).dp.toPx(),
-                    center = Offset(ox, oy),
-                )
-            }
-        }
-
-        // Crisp Crescent Moon or Dramatic Blood-Moon Total Eclipse
-        val layerBounds = Rect(
-            moonCenter.x - baseMoonR * 1.45f,
-            moonCenter.y - baseMoonR * 1.45f,
-            moonCenter.x + baseMoonR * 1.45f,
-            moonCenter.y + baseMoonR * 1.45f,
-        )
-        with(drawContext.canvas.nativeCanvas) {
-            val checkpoint = saveLayer(layerBounds.left, layerBounds.top, layerBounds.right, layerBounds.bottom, null)
-            rotate(degrees = -24f, pivot = moonCenter) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            moonCoreColor.copy(alpha = moonAlpha * (0.94f + 0.06f * sparkleWave * sparkleBoost)),
-                            moonBodyColor.copy(alpha = moonAlpha),
-                            haloPrimary.copy(alpha = moonAlpha * 0.92f),
-                        ),
-                        center = Offset(moonCenter.x - baseMoonR * 0.22f, moonCenter.y - baseMoonR * 0.18f),
-                        radius = baseMoonR * 1.35f,
-                    ),
-                    radius = baseMoonR,
-                    center = moonCenter,
-                )
-                // Smoothly interpolates cutout offset toward center during Total Eclipse
-                val cutoutDx = baseMoonR * (0.36f * (1f - eclipseFactor * 0.88f))
-                val cutoutDy = -baseMoonR * (0.16f * (1f - eclipseFactor * 0.88f))
-                val cutoutR = baseMoonR * (0.84f + eclipseFactor * 0.08f)
-                drawCircle(
-                    color = Color.Black,
-                    radius = cutoutR,
-                    center = Offset(moonCenter.x + cutoutDx, moonCenter.y + cutoutDy),
-                    blendMode = BlendMode.DstOut,
-                )
-            }
-            restoreToCount(checkpoint)
-        }
-
-        // For Crimson Eclipse: draw dark obsidian inner moon disc inside the molten fiery ring + diamond glint
-        if (eclipseFactor > 0.05f) {
-            val innerObsidianR = baseMoonR * 0.90f
+            // Outer lunar halo
+            val haloRadius = baseMoonR * (3.8f + activeSparkleBoost * (0.55f * sparkleWave) + eclipseFactor * 0.45f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        moonShadowColor.copy(alpha = 0.96f * eclipseFactor * moonAlpha),
-                        Color(0xFF280812).copy(alpha = 0.88f * eclipseFactor * moonAlpha),
+                        haloPrimary.copy(
+                            alpha = ((0.30f + bgBreathe * 0.08f) + activeSparkleBoost * (0.16f + 0.16f * sparkleWave) + eclipseFactor * 0.12f).coerceIn(0f, 0.78f) * moonAlpha,
+                        ),
+                        haloSecondary.copy(alpha = (0.11f + activeSparkleBoost * 0.08f * secondaryWave) * moonAlpha),
+                        Color.Transparent,
                     ),
                     center = moonCenter,
-                    radius = innerObsidianR,
+                    radius = haloRadius,
                 ),
-                radius = innerObsidianR,
+                radius = haloRadius,
                 center = moonCenter,
             )
-            drawCircle(
-                color = moonCoreColor.copy(alpha = (0.45f + 0.28f * bgBreathe) * eclipseFactor * moonAlpha),
-                radius = baseMoonR * 1.01f,
-                center = moonCenter,
-                style = Stroke(width = 1.6.dp.toPx()),
-            )
-        }
 
-        // Enchanted four-pointed sparkles twinkling around the crescent when ready
-        if (activeSparkleBoost > 0.01f) {
-            val sparkleAngles = floatArrayOf(-2.25f, -0.65f, 0.45f, 1.55f, 2.55f)
-            val sparkleDistances = floatArrayOf(1.22f, 1.48f, 1.32f, 1.56f, 1.38f)
-            val sparkleSizes = floatArrayOf(7.5f, 5.5f, 8.5f, 5.0f, 6.5f)
-            for (i in sparkleAngles.indices) {
-                val rawTwinkle = (sin(continuousRad(tSec, 8.2, i * 1.35f)) + 1f) * 0.5f
-                val twinkle = rawTwinkle * rawTwinkle
-                val angle = sparkleAngles[i] + continuousRad(tSec, 0.14)
-                val dist = baseMoonR * sparkleDistances[i]
-                val cx = moonCenter.x + cos(angle) * dist
-                val cy = moonCenter.y + sin(angle) * dist
-                val s = sparkleSizes[i].dp.toPx() * (0.45f + 0.75f * twinkle) * activeSparkleBoost
-                val sparkleColor = if (i % 2 == 0) moonCoreColor else haloPrimary
-
-                starPath.reset()
-                starPath.moveTo(cx, cy - s)
-                starPath.quadraticTo(cx + s * 0.18f, cy - s * 0.18f, cx + s, cy)
-                starPath.quadraticTo(cx + s * 0.18f, cy + s * 0.18f, cx, cy + s)
-                starPath.quadraticTo(cx - s * 0.18f, cy + s * 0.18f, cx - s, cy)
-                starPath.quadraticTo(cx - s * 0.18f, cy - s * 0.18f, cx, cy - s)
-                starPath.close()
-                drawPath(
-                    path = starPath,
-                    color = sparkleColor.copy(alpha = (0.25f + 0.72f * twinkle) * activeSparkleBoost * moonAlpha),
+            // Rotating geometric astrolabe rings around moon (completely static in Eclipse)
+            rotate(degrees = ((tSec * 3.0) % 360.0).toFloat(), pivot = moonCenter) {
+                drawCircle(
+                    color = ringPrimary.copy(alpha = (0.24f + activeSparkleBoost * (0.26f * sparkleWave)) * moonAlpha),
+                    radius = baseMoonR * 1.55f,
+                    center = moonCenter,
+                    style = Stroke(width = (1f + activeSparkleBoost * 0.45f).dp.toPx()),
                 )
+                drawCircle(
+                    color = ringSecondary.copy(alpha = (0.16f + activeSparkleBoost * (0.22f * secondaryWave)) * moonAlpha),
+                    radius = baseMoonR * 1.95f,
+                    center = moonCenter,
+                    style = Stroke(width = 0.8.dp.toPx()),
+                )
+                // Orbiting tiny moonstones
+                for (i in 0 until 3) {
+                    val a = i * (2f * PI.toFloat() / 3f)
+                    val ox = moonCenter.x + cos(a) * baseMoonR * 1.55f
+                    val oy = moonCenter.y + sin(a) * baseMoonR * 1.55f
+                    drawCircle(
+                        color = ringPrimary.copy(alpha = (0.76f + activeSparkleBoost * 0.24f) * moonAlpha),
+                        radius = (2.2f + activeSparkleBoost * (1.1f * sparkleWave)).dp.toPx(),
+                        center = Offset(ox, oy),
+                    )
+                }
+            }
+
+            // Crisp Crescent Moon or Dramatic Blood-Moon Total Eclipse
+            val layerBounds = Rect(
+                moonCenter.x - baseMoonR * 1.45f,
+                moonCenter.y - baseMoonR * 1.45f,
+                moonCenter.x + baseMoonR * 1.45f,
+                moonCenter.y + baseMoonR * 1.45f,
+            )
+            with(drawContext.canvas.nativeCanvas) {
+                val checkpoint = saveLayer(layerBounds.left, layerBounds.top, layerBounds.right, layerBounds.bottom, null)
+                rotate(degrees = -24f, pivot = moonCenter) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                moonCoreColor.copy(alpha = moonAlpha * (0.94f + 0.06f * sparkleWave * sparkleBoost)),
+                                moonBodyColor.copy(alpha = moonAlpha),
+                                haloPrimary.copy(alpha = moonAlpha * 0.92f),
+                            ),
+                            center = Offset(moonCenter.x - baseMoonR * 0.22f, moonCenter.y - baseMoonR * 0.18f),
+                            radius = baseMoonR * 1.35f,
+                        ),
+                        radius = baseMoonR,
+                        center = moonCenter,
+                    )
+                    // Smoothly interpolates cutout offset toward center during Total Eclipse
+                    val cutoutDx = baseMoonR * (0.36f * (1f - eclipseFactor * 0.88f))
+                    val cutoutDy = -baseMoonR * (0.16f * (1f - eclipseFactor * 0.88f))
+                    val cutoutR = baseMoonR * (0.84f + eclipseFactor * 0.08f)
+                    drawCircle(
+                        color = Color.Black,
+                        radius = cutoutR,
+                        center = Offset(moonCenter.x + cutoutDx, moonCenter.y + cutoutDy),
+                        blendMode = BlendMode.DstOut,
+                    )
+                }
+                restoreToCount(checkpoint)
+            }
+
+            // For Crimson Eclipse: draw dark obsidian inner moon disc inside the molten fiery ring + diamond glint
+            if (eclipseFactor > 0.05f) {
+                val innerObsidianR = baseMoonR * 0.90f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            moonShadowColor.copy(alpha = 0.96f * eclipseFactor * moonAlpha),
+                            Color(0xFF280812).copy(alpha = 0.88f * eclipseFactor * moonAlpha),
+                        ),
+                        center = moonCenter,
+                        radius = innerObsidianR,
+                    ),
+                    radius = innerObsidianR,
+                    center = moonCenter,
+                )
+                drawCircle(
+                    color = moonCoreColor.copy(alpha = (0.45f + 0.28f * bgBreathe) * eclipseFactor * moonAlpha),
+                    radius = baseMoonR * 1.01f,
+                    center = moonCenter,
+                    style = Stroke(width = 1.6.dp.toPx()),
+                )
+            }
+
+            // Enchanted four-pointed sparkles twinkling around the crescent when ready
+            if (activeSparkleBoost > 0.01f) {
+                val sparkleAngles = floatArrayOf(-2.25f, -0.65f, 0.45f, 1.55f, 2.55f)
+                val sparkleDistances = floatArrayOf(1.22f, 1.48f, 1.32f, 1.56f, 1.38f)
+                val sparkleSizes = floatArrayOf(7.5f, 5.5f, 8.5f, 5.0f, 6.5f)
+                for (i in sparkleAngles.indices) {
+                    val rawTwinkle = (sin(continuousRad(tSec, 8.2, i * 1.35f)) + 1f) * 0.5f
+                    val twinkle = rawTwinkle * rawTwinkle
+                    val angle = sparkleAngles[i] + continuousRad(tSec, 0.14)
+                    val dist = baseMoonR * sparkleDistances[i]
+                    val cx = moonCenter.x + cos(angle) * dist
+                    val cy = moonCenter.y + sin(angle) * dist
+                    val s = sparkleSizes[i].dp.toPx() * (0.45f + 0.75f * twinkle) * activeSparkleBoost
+                    val sparkleColor = if (i % 2 == 0) moonCoreColor else haloPrimary
+
+                    starPath.reset()
+                    starPath.moveTo(cx, cy - s)
+                    starPath.quadraticTo(cx + s * 0.18f, cy - s * 0.18f, cx + s, cy)
+                    starPath.quadraticTo(cx + s * 0.18f, cy + s * 0.18f, cx, cy + s)
+                    starPath.quadraticTo(cx - s * 0.18f, cy + s * 0.18f, cx - s, cy)
+                    starPath.quadraticTo(cx - s * 0.18f, cy - s * 0.18f, cx, cy - s)
+                    starPath.close()
+                    drawPath(
+                        path = starPath,
+                        color = sparkleColor.copy(alpha = (0.25f + 0.72f * twinkle) * activeSparkleBoost * moonAlpha),
+                    )
+                }
             }
         }
 
@@ -666,7 +698,7 @@ fun MonumentValleyWorld(
                 tSec = tSec,
                 px = px,
                 alphaFactor = sakuraFactor,
-                petals = petals,
+                petals = activePetals,
                 petalPath = petalPath,
             )
         }
@@ -743,37 +775,36 @@ private fun DrawScope.drawAuroraCurtains(
     px: Float,
     alphaFactor: Float,
     path: Path,
+    ribbonCount: Int = 3,
+    steps: Int = 32,
 ) {
     val bands = listOf(
         Triple(0.11f, Color(0xFF4CF0B8), 1.0f),
         Triple(0.19f, Color(0xFF5DE2FA), 0.72f),
         Triple(0.27f, Color(0xFFA08BFF), 0.55f),
-    )
-    val steps = 32
+    ).take(ribbonCount.coerceIn(1, 3))
+    val safeSteps = steps.coerceAtLeast(8)
     val bandHeight = h * 0.26f
+    val xs = FloatArray(safeSteps + 1)
+    val botYs = FloatArray(safeSteps + 1)
 
     bands.forEachIndexed { bandIdx, (baseYFrac, color, phaseShift) ->
         path.reset()
-        val topPts = ArrayList<Offset>(steps + 1)
-        val botPts = ArrayList<Offset>(steps + 1)
         val baseY = h * baseYFrac
-        for (i in 0..steps) {
-            val t = i.toFloat() / steps
+        for (i in 0..safeSteps) {
+            val t = i.toFloat() / safeSteps
             val x = t * w + px * (6f + bandIdx * 3f)
             val wave1 = sin(continuousRad(tSec, 0.9, t * 5.2f + bandIdx * 1.4f)) * (18.dp.toPx())
             val wave2 = cos(continuousRad(tSec, -0.65, t * 8.6f + phaseShift)) * (10.dp.toPx())
             val archLift = -sin(t * PI.toFloat()) * (22.dp.toPx())
             val yTop = baseY + wave1 + wave2 * 0.5f + archLift
             val yBot = yTop + bandHeight * (0.65f + 0.35f * sin(continuousRad(tSec, 1.0, t * 3.8f + bandIdx)))
-            topPts += Offset(x, yTop)
-            botPts += Offset(x, yBot)
+            xs[i] = x
+            botYs[i] = yBot
+            if (i == 0) path.moveTo(x, yTop) else path.lineTo(x, yTop)
         }
-        path.moveTo(topPts.first().x, topPts.first().y)
-        for (i in 1 until topPts.size) {
-            path.lineTo(topPts[i].x, topPts[i].y)
-        }
-        for (i in botPts.lastIndex downTo 0) {
-            path.lineTo(botPts[i].x, botPts[i].y)
+        for (i in safeSteps downTo 0) {
+            path.lineTo(xs[i], botYs[i])
         }
         path.close()
         drawPath(

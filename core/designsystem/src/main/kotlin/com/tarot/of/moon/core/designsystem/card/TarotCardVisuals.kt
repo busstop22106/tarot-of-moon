@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tarot.of.moon.core.designsystem.performance.LocalMoonPerformance
 import com.tarot.of.moon.core.designsystem.theme.DisplaySerif
 import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
@@ -232,15 +234,20 @@ fun FlippableMoonCard(
         }
     }
 
-    val levitation by rememberInfiniteTransition(label = "cardFloat").animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "levitation",
-    )
+    val perf = LocalMoonPerformance.current
+    val levitationState = if (perf.enableCardLevitation) {
+        rememberInfiniteTransition(label = "cardFloat").animateFloat(
+            initialValue = -4f,
+            targetValue = 4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "levitation",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     Box(
         modifier = modifier
@@ -291,7 +298,7 @@ fun FlippableMoonCard(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = levitation * density
+                    translationY = levitationState.value * density
                     rotationY = rotation
                     cameraDistance = 16f * density
                     val scaleBoost = 1f + (if (rotation in 30f..150f) 0.06f else 0f)

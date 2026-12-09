@@ -72,11 +72,12 @@ fun MoonPhaseEmblem(
     phase: MoonPhaseInfo,
     size: Dp = 40.dp,
     glowAccent: Color = MoonColors.CrescentGold,
-    breathe: Float = 0.5f,
+    breatheProvider: () -> Float = { 0.5f },
     modifier: Modifier = Modifier,
 ) {
     val litPath = remember { Path() }
     Canvas(modifier = modifier.size(size)) {
+        val breathe = breatheProvider()
         val cx = this.size.width * 0.5f
         val cy = this.size.height * 0.5f
         val r = this.size.minDimension * 0.36f
@@ -147,7 +148,7 @@ fun MoonPhaseEmblem(
 fun DailyMoonCardBar(
     dailyDraw: DailyMoonDraw,
     activeAccent: Color,
-    breathe: Float,
+    breatheProvider: () -> Float = { 0.5f },
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,7 +171,7 @@ fun DailyMoonCardBar(
             color = if (dailyDraw.isRevealed) {
                 moonTheme.uiGlassBorder
             } else {
-                moonTheme.uiAccentPrimary.copy(alpha = 0.42f + breathe * 0.24f)
+                moonTheme.uiAccentPrimary.copy(alpha = 0.54f)
             },
         ),
     ) {
@@ -185,7 +186,7 @@ fun DailyMoonCardBar(
                 phase = dailyDraw.moonPhase,
                 size = 44.dp,
                 glowAccent = activeAccent,
-                breathe = breathe,
+                breatheProvider = breatheProvider,
             )
 
             Column(
@@ -266,8 +267,8 @@ fun DailyMoonCardBar(
 fun LunarAstrolabeOrbitWidget(
     chamberPosition: Float,
     swayDeg: Float,
-    starClock: Float,
-    breathe: Float,
+    starClockProvider: () -> Float,
+    breatheProvider: () -> Float,
     moonPhase: MoonPhaseInfo,
     displayDate: String,
     activeAccent: Color,
@@ -302,6 +303,8 @@ fun LunarAstrolabeOrbitWidget(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val starClock = starClockProvider()
+                val breathe = breatheProvider()
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
                 val rx = 104.dp.toPx()
@@ -406,7 +409,7 @@ fun LunarAstrolabeOrbitWidget(
                 phase = moonPhase,
                 size = 44.dp,
                 glowAccent = activeAccent,
-                breathe = breathe,
+                breatheProvider = breatheProvider,
             )
         }
 

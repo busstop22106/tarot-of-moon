@@ -80,6 +80,7 @@ import com.tarot.of.moon.core.audio.MoonAudioController
 import com.tarot.of.moon.core.designsystem.components.ArchiveMonolithIcon
 import com.tarot.of.moon.core.designsystem.components.CompendiumDeckIcon
 import com.tarot.of.moon.core.designsystem.components.SettingsAstrolabeIcon
+import com.tarot.of.moon.core.designsystem.performance.LocalMoonPerformance
 import com.tarot.of.moon.core.designsystem.theme.DisplaySerif
 import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
@@ -112,6 +113,7 @@ fun SanctuaryScreen(
     val haptic = LocalHapticFeedback.current
     val moonAudio = LocalMoonAudio.current
     val moonTheme = LocalMoonTheme.current
+    val perf = LocalMoonPerformance.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
@@ -137,8 +139,13 @@ fun SanctuaryScreen(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "sanctuaryMotion")
-    val starClock by infinite.animateFloat(
+    // Deferred animation states: read inside Canvas/graphicsLayer draw phase to avoid 60fps recomposition
+    val infinite = if (perf.enablePortalAmbientMotion) {
+        rememberInfiniteTransition(label = "sanctuaryMotion")
+    } else {
+        null
+    }
+    val starClockState = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -146,8 +153,8 @@ fun SanctuaryScreen(
             repeatMode = RepeatMode.Restart,
         ),
         label = "starClock",
-    )
-    val breathe by infinite.animateFloat(
+    ) ?: remember { mutableFloatStateOf(0f) }
+    val breatheState = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -155,8 +162,8 @@ fun SanctuaryScreen(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "breathe",
-    )
-    val slowSpinDeg by infinite.animateFloat(
+    ) ?: remember { mutableFloatStateOf(0.5f) }
+    val slowSpinDegState = infinite?.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -164,7 +171,7 @@ fun SanctuaryScreen(
             repeatMode = RepeatMode.Restart,
         ),
         label = "slowSpinDeg",
-    )
+    ) ?: remember { mutableFloatStateOf(0f) }
 
     fun triggerPortalDive() {
         if (isDiving) return
@@ -346,7 +353,7 @@ fun SanctuaryScreen(
                         focus = focus,
                         theme = theme,
                         moonTheme = moonTheme,
-                        breathe = breathe,
+                        breatheProvider = { breatheState.value },
                         portalWidthDp = portalWidth.value,
                         portalHeightDp = portalHeight.value,
                         portalCenterYFraction = portalCenterYFraction,
@@ -384,9 +391,9 @@ fun SanctuaryScreen(
                             theme = theme,
                             moonTheme = moonTheme,
                             parallaxShift = -rel,
-                            starClock = starClock,
-                            breathe = breathe,
-                            penroseRotationDeg = slowSpinDeg,
+                            starClockProvider = { starClockState.value },
+                            breatheProvider = { breatheState.value },
+                            penroseRotationProvider = { slowSpinDegState.value },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -471,8 +478,8 @@ fun SanctuaryScreen(
         SanctuaryTopCrescentMoon(
             moonColor = topMoonColor,
             moonTheme = moonTheme,
-            breathe = breathe,
-            starClock = starClock,
+            breatheProvider = { breatheState.value },
+            starClockProvider = { starClockState.value },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = moonZoneTop)
@@ -492,7 +499,6 @@ fun SanctuaryScreen(
                 .padding(top = outerBottomDp - 24.dp)
                 .zIndex(5f),
         ) {
-            val nudgePx = with(density) { (sin(starClock * 4f) * 3.5f).dp.toPx() }
             val pillSurfaceColor = lerp(moonTheme.uiAccentPrimary, Color(0xFFFFF8EA), 0.16f)
             val pillInkColor = Color(0xFF10142A)
             // Generous inner margin inside AnimatedVisibility prevents horizontal nudge & shadow from clipping
@@ -507,7 +513,7 @@ fun SanctuaryScreen(
                     border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.72f)),
                     shadowElevation = 10.dp,
                     modifier = Modifier.graphicsLayer {
-                        translationX = nudgePx
+                        translationX = (sin(starClockState.value * 4f) * 3.5f).dp.toPx()
                         clip = false
                     },
                 ) {
@@ -621,8 +627,8 @@ fun SanctuaryScreen(
                     SanctuaryFooterMode.LUNAR_ORBIT -> LunarAstrolabeOrbitWidget(
                         chamberPosition = chamberPos.value,
                         swayDeg = travelerSway,
-                        starClock = starClock,
-                        breathe = breathe,
+                        starClockProvider = { starClockState.value },
+                        breatheProvider = { breatheState.value },
                         moonPhase = dailyDraw.moonPhase,
                         displayDate = dailyDraw.displayDate,
                         activeAccent = chapterThemes[activeNearestIdx].accentGlow,
@@ -631,7 +637,7 @@ fun SanctuaryScreen(
                     SanctuaryFooterMode.DAILY_CARD -> DailyMoonCardBar(
                         dailyDraw = dailyDraw,
                         activeAccent = chapterThemes[activeNearestIdx].accentGlow,
-                        breathe = breathe,
+                        breatheProvider = { breatheState.value },
                         onClick = { showDailyDialog = true },
                     )
                 }

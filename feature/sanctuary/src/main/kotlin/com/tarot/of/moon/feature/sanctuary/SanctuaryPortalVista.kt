@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import com.tarot.of.moon.core.designsystem.performance.LocalMoonPerformance
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
 import com.tarot.of.moon.core.designsystem.theme.MoonThemeSpec
 import com.tarot.of.moon.core.domain.WorldThemeEffect
@@ -47,13 +48,15 @@ internal val PortalHexagonShape = GenericShape { size, _ ->
 internal fun SanctuaryTopCrescentMoon(
     moonColor: Color,
     moonTheme: MoonThemeSpec,
-    breathe: Float,
-    starClock: Float,
+    breatheProvider: () -> Float,
+    starClockProvider: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val sparklePath = remember { Path() }
     val isEclipse = moonTheme.worldEffect == WorldThemeEffect.ECLIPSE_EMBERS
     Canvas(modifier = modifier) {
+        val breathe = breatheProvider()
+        val starClock = starClockProvider()
         val center = Offset(size.width * 0.5f, size.height * 0.5f)
         val moonR = minOf(size.width, size.height) * 0.23f
         val haloR = minOf(size.width, size.height) * 0.49f
@@ -245,14 +248,16 @@ internal fun ChamberWallBackdrop(
     focus: Float,
     theme: ChapterVistaTheme,
     moonTheme: MoonThemeSpec,
-    breathe: Float,
+    breatheProvider: () -> Float,
     portalWidthDp: Float,
     portalHeightDp: Float,
     portalCenterYFraction: Float,
     modifier: Modifier = Modifier,
 ) {
+    val perf = LocalMoonPerformance.current
     val linePath = remember { Path() }
     Canvas(modifier = modifier) {
+        val breathe = breatheProvider()
         val w = size.width
         val h = size.height
         val cx = w * 0.5f
@@ -260,20 +265,22 @@ internal fun ChamberWallBackdrop(
         val pw = portalWidthDp.dp.toPx()
         val ph = portalHeightDp.dp.toPx()
 
-        val portalGlowColor = lerp(theme.accentGlow, moonTheme.haloPrimary, 0.38f)
-        val glowAlpha = (0.14f + focus * 0.24f + breathe * 0.05f * focus)
-        val glowRadius = pw * 1.04f
-        drawCircle(
-            brush = Brush.radialGradient(
-                0.0f to portalGlowColor.copy(alpha = glowAlpha),
-                0.55f to portalGlowColor.copy(alpha = glowAlpha * 0.36f),
-                1.0f to Color.Transparent,
-                center = Offset(cx, cy),
+        if (perf.enableSubtleGlowLayers || focus > 0.25f) {
+            val portalGlowColor = lerp(theme.accentGlow, moonTheme.haloPrimary, 0.38f)
+            val glowAlpha = (0.14f + focus * 0.24f + breathe * 0.05f * focus)
+            val glowRadius = pw * 1.04f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.0f to portalGlowColor.copy(alpha = glowAlpha),
+                    0.55f to portalGlowColor.copy(alpha = glowAlpha * 0.36f),
+                    1.0f to Color.Transparent,
+                    center = Offset(cx, cy),
+                    radius = glowRadius,
+                ),
                 radius = glowRadius,
-            ),
-            radius = glowRadius,
-            center = Offset(cx, cy),
-        )
+                center = Offset(cx, cy),
+            )
+        }
 
         val frameColor = moonTheme.uiTextSilver.copy(alpha = 0.14f + focus * 0.42f)
         val accentFrame = lerp(moonTheme.uiAccentPrimary, moonTheme.cardFrontFramePrimary, 0.45f)
@@ -305,14 +312,15 @@ internal fun PortalNightSkyVista(
     theme: ChapterVistaTheme,
     moonTheme: MoonThemeSpec,
     parallaxShift: Float,
-    starClock: Float,
-    breathe: Float,
-    penroseRotationDeg: Float = 0f,
+    starClockProvider: () -> Float,
+    breatheProvider: () -> Float,
+    penroseRotationProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
 ) {
-    val stars = remember(chapterIndex) {
+    val perf = LocalMoonPerformance.current
+    val stars = remember(chapterIndex, perf.portalStarCount) {
         val rng = Random(4200 + chapterIndex * 137)
-        List(28) {
+        List(perf.portalStarCount) {
             Triple(
                 rng.nextFloat(),
                 rng.nextFloat() * 0.62f,
@@ -325,6 +333,9 @@ internal fun PortalNightSkyVista(
     val auxPath = remember { Path() }
 
     Canvas(modifier = modifier) {
+        val starClock = starClockProvider()
+        val breathe = breatheProvider()
+        val penroseRotationDeg = penroseRotationProvider()
         val w = size.width
         val h = size.height
         val shiftX = parallaxShift * 28.dp.toPx()
