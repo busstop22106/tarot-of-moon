@@ -1,20 +1,20 @@
 package com.tarot.of.moon
 
-import com.tarot.of.moon.audio.MoonSoundId
-import com.tarot.of.moon.audio.MoonSoundSynth
-import com.tarot.of.moon.data.TarotDeck
-import com.tarot.of.moon.domain.DailyMoonRitual
-import com.tarot.of.moon.domain.DrawnCard
-import com.tarot.of.moon.domain.LocalTarotEngine
-import com.tarot.of.moon.domain.MoonAppSettings
-import com.tarot.of.moon.domain.MoonArchivePolicy
-import com.tarot.of.moon.domain.MoonThemeId
-import com.tarot.of.moon.domain.MoonThemes
-import com.tarot.of.moon.domain.ReadingIntention
-import com.tarot.of.moon.domain.SavedCardRef
-import com.tarot.of.moon.domain.SavedReadingRecord
-import com.tarot.of.moon.domain.SavedThemeState
-import com.tarot.of.moon.domain.SpreadPosition
+import com.tarot.of.moon.core.audio.MoonSoundId
+import com.tarot.of.moon.core.audio.MoonSoundSynth
+import com.tarot.of.moon.core.designsystem.theme.MoonThemes
+import com.tarot.of.moon.core.domain.DailyMoonRitual
+import com.tarot.of.moon.core.domain.DrawnCard
+import com.tarot.of.moon.core.domain.LocalTarotEngine
+import com.tarot.of.moon.core.domain.MoonAppSettings
+import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.MoonThemeId
+import com.tarot.of.moon.core.domain.ReadingIntention
+import com.tarot.of.moon.core.domain.SavedCardRef
+import com.tarot.of.moon.core.domain.SavedReadingRecord
+import com.tarot.of.moon.core.domain.SavedThemeState
+import com.tarot.of.moon.core.domain.SpreadPosition
+import com.tarot.of.moon.core.domain.TarotDeck
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -159,6 +159,7 @@ class TarotDeckAndEngineTest {
 
         assertEquals(100, MoonArchivePolicy.MAX_ARCHIVE_COUNT)
         assertEquals(false, MoonAppSettings().hapticEnabled)
+        assertEquals(false, MoonAppSettings().hasSeenSwipeHint)
         assertEquals(true, MoonArchivePolicy.canSaveReading(ninetyNine, "r-100"))
         assertEquals(false, MoonArchivePolicy.canSaveReading(hundredReadings, "r-101"))
         assertEquals(true, MoonArchivePolicy.canSaveReading(hundredReadings, "r-50"))

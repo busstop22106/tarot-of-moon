@@ -1,56 +1,38 @@
 package com.tarot.of.moon.ui.main
 
+import android.app.Activity
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.tarot.of.moon.data.ReadingArchiveRepository
-import com.tarot.of.moon.data.TarotCard
-import com.tarot.of.moon.data.TarotDeck
-import com.tarot.of.moon.domain.ArchiveInsightsSummary
-import com.tarot.of.moon.domain.DailyMoonDraw
-import com.tarot.of.moon.domain.DailyMoonRitual
-import com.tarot.of.moon.domain.DrawnCard
-import com.tarot.of.moon.domain.LocalTarotEngine
-import com.tarot.of.moon.domain.MoonAppSettings
-import com.tarot.of.moon.domain.MoonArchivePolicy
-import com.tarot.of.moon.domain.MoonThemeId
-import com.tarot.of.moon.domain.ReadingIntention
-import com.tarot.of.moon.domain.SavedThemeState
-import com.tarot.of.moon.domain.SpreadPosition
-import com.tarot.of.moon.domain.TarotReadingResult
+import com.tarot.of.moon.core.billing.MoonThemeBillingManager
+import com.tarot.of.moon.core.data.ReadingArchiveRepository
+import com.tarot.of.moon.core.domain.ArchiveInsightsSummary
+import com.tarot.of.moon.core.domain.DailyMoonDraw
+import com.tarot.of.moon.core.domain.DailyMoonRitual
+import com.tarot.of.moon.core.domain.DeckEntry
+import com.tarot.of.moon.core.domain.DrawnCard
+import com.tarot.of.moon.core.domain.LocalTarotEngine
+import com.tarot.of.moon.core.domain.MoonAppSettings
+import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.MoonBillingState
+import com.tarot.of.moon.core.domain.MoonThemeId
+import com.tarot.of.moon.core.domain.ReadingIntention
+import com.tarot.of.moon.core.domain.SavedThemeState
+import com.tarot.of.moon.core.domain.SpreadPosition
+import com.tarot.of.moon.core.domain.TarotDeck
+import com.tarot.of.moon.core.domain.TarotReadingResult
+import com.tarot.of.moon.feature.sanctuary.SanctuaryFooterMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
-
-enum class MoonRoute {
-    SANCTUARY,
-    DRAW,
-    REVEAL,
-    RESULT,
-    ARCHIVE,
-    COMPENDIUM,
-    SETTINGS,
-    THEMES,
-}
-
-enum class SanctuaryFooterMode {
-    LUNAR_ORBIT,
-    DAILY_CARD,
-}
-
-data class DeckEntry(
-    val card: TarotCard,
-    val isReversed: Boolean,
-)
 
 data class MoonTarotUiState(
     val route: MoonRoute = MoonRoute.SANCTUARY,
@@ -67,6 +49,7 @@ data class MoonTarotUiState(
     val openedFromArchive: Boolean = false,
     val noteDraft: String = "",
     val showArchiveFullDialog: Boolean = false,
+    val showSanctuarySwipeHint: Boolean = false,
     val previewThemeId: MoonThemeId = MoonThemeId.MIDNIGHT_MOON,
     val themeReturnRoute: MoonRoute = MoonRoute.SANCTUARY,
 )
@@ -74,10 +57,29 @@ data class MoonTarotUiState(
 class MoonTarotViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ReadingArchiveRepository(application)
+    private val billingManager = MoonThemeBillingManager(
+        context = application,
+        scope = viewModelScope,
+        onGrantTheme = { themeId, selectImmediately ->
+            repository.unlockTheme(themeId, selectImmediately = selectImmediately)
+            if (selectImmediately) {
+                _uiState.update { it.copy(previewThemeId = themeId) }
+            }
+        },
+        onGrantAllThemes = { selectImmediately ->
+            repository.unlockAllThemes(
+                selectThemeId = if (selectImmediately) _uiState.value.previewThemeId else null,
+            )
+        },
+    )
     private var shuffleJob: Job? = null
+    private var transitionToRevealJob: Job? = null
+    private var revealAllJob: Job? = null
 
     private val _uiState = MutableStateFlow(MoonTarotUiState())
     val uiState: StateFlow<MoonTarotUiState> = _uiState.asStateFlow()
+
+    val billingState: StateFlow<MoonBillingState> = billingManager.billingState
 
     val savedReadings: StateFlow<List<TarotReadingResult>> = repository.readings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -105,6 +107,7 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         viewModelScope.launch {
             repository.loadAll()
+            val shouldShowSwipeHint = !repository.settings.value.hasSeenSwipeHint
             _uiState.update { state ->
                 state.copy(
                     sanctuaryFooterMode = if (repository.settings.value.preferDailyCardFooter) {
@@ -112,9 +115,19 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         SanctuaryFooterMode.LUNAR_ORBIT
                     },
+                    showSanctuarySwipeHint = shouldShowSwipeHint,
                 )
             }
+            if (shouldShowSwipeHint) {
+                repository.updateSettings { it.copy(hasSeenSwipeHint = true) }
+            }
+            billingManager.initialize()
         }
+    }
+
+    fun dismissSanctuarySwipeHint() {
+        if (!_uiState.value.showSanctuarySwipeHint) return
+        _uiState.update { it.copy(showSanctuarySwipeHint = false) }
     }
 
     fun toggleSanctuaryFooterMode() {
@@ -164,6 +177,8 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun startNewRitual() {
+        transitionToRevealJob?.cancel()
+        revealAllJob?.cancel()
         _uiState.update {
             it.copy(
                 route = MoonRoute.DRAW,
@@ -179,6 +194,8 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun reshuffleDeck() {
+        transitionToRevealJob?.cancel()
+        revealAllJob?.cancel()
         shuffleJob?.cancel()
         shuffleJob = viewModelScope.launch {
             val shuffled = TarotDeck.shuffledDeck().map { card ->
@@ -216,11 +233,14 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(selectedEntries = nextSelected) }
 
         if (nextSelected.size == 3) {
-            viewModelScope.launch {
+            transitionToRevealJob?.cancel()
+            transitionToRevealJob = viewModelScope.launch {
                 delay(520)
+                val latest = _uiState.value
+                if (latest.route != MoonRoute.DRAW || latest.selectedEntries.size != 3) return@launch
                 val result = LocalTarotEngine.buildReading(
-                    drawnCards = nextSelected,
-                    intention = _uiState.value.intention,
+                    drawnCards = latest.selectedEntries,
+                    intention = latest.intention,
                 )
                 _uiState.update {
                     it.copy(
@@ -242,8 +262,10 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun revealAllCards() {
-        viewModelScope.launch {
+        revealAllJob?.cancel()
+        revealAllJob = viewModelScope.launch {
             for (idx in 0..2) {
+                if (_uiState.value.route != MoonRoute.REVEAL) break
                 if (idx !in _uiState.value.revealedIndices) {
                     revealCard(idx)
                     delay(240)
@@ -332,26 +354,29 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /**
-     * Activates a paid theme locally and equips it immediately.
-     * Before Play Store release, wire Google Play Billing (productId = MoonThemes.of(themeId).productId).
-     */
-    fun purchaseTheme(themeId: MoonThemeId) {
-        viewModelScope.launch {
-            repository.unlockTheme(themeId, selectImmediately = true)
-            _uiState.update { it.copy(previewThemeId = themeId) }
-        }
+    fun purchaseTheme(activity: Activity, themeId: MoonThemeId) {
+        billingManager.launchThemePurchase(activity, themeId)
     }
 
-    /**
-     * Activates the all-themes collector bundle locally (productId = MoonThemes.BUNDLE_PRODUCT_ID)
-     * and equips the currently previewed theme immediately.
-     */
-    fun purchaseAllThemesBundle() {
-        val targetSelect = _uiState.value.previewThemeId
-        viewModelScope.launch {
-            repository.unlockAllThemes(selectThemeId = targetSelect)
-        }
+    fun purchaseAllThemesBundle(activity: Activity) {
+        billingManager.launchBundlePurchase(activity)
+    }
+
+    fun restoreThemePurchases() {
+        billingManager.refreshPurchases(userInitiated = true)
+    }
+
+    fun refreshPurchasesSilently() {
+        billingManager.refreshPurchases(userInitiated = false)
+    }
+
+    fun dismissBillingMessage() {
+        billingManager.clearStatusMessage()
+    }
+
+    override fun onCleared() {
+        billingManager.release()
+        super.onCleared()
     }
 
     fun revealDailyCard() {
@@ -383,6 +408,9 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun returnToSanctuary() {
+        shuffleJob?.cancel()
+        transitionToRevealJob?.cancel()
+        revealAllJob?.cancel()
         _uiState.update {
             it.copy(
                 route = MoonRoute.SANCTUARY,

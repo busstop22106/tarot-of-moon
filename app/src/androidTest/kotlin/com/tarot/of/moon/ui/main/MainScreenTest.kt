@@ -11,20 +11,20 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.tarot.of.moon.data.ReadingArchiveRepository
-import com.tarot.of.moon.data.TarotDeck
-import com.tarot.of.moon.domain.DrawnCard
-import com.tarot.of.moon.domain.LocalTarotEngine
-import com.tarot.of.moon.domain.MoonArchivePolicy
-import com.tarot.of.moon.domain.MoonThemeId
-import com.tarot.of.moon.domain.ReadingIntention
-import com.tarot.of.moon.domain.SavedThemeState
-import com.tarot.of.moon.domain.SpreadPosition
-import com.tarot.of.moon.ui.screens.ArchiveScreen
-import com.tarot.of.moon.ui.screens.CardRevealScreen
-import com.tarot.of.moon.ui.screens.MoonThemeGalleryScreen
-import com.tarot.of.moon.ui.screens.ReadingResultScreen
-import com.tarot.of.moon.ui.theme.Theme
+import com.tarot.of.moon.core.data.ReadingArchiveRepository
+import com.tarot.of.moon.core.designsystem.theme.Theme
+import com.tarot.of.moon.core.domain.DrawnCard
+import com.tarot.of.moon.core.domain.LocalTarotEngine
+import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.MoonThemeId
+import com.tarot.of.moon.core.domain.ReadingIntention
+import com.tarot.of.moon.core.domain.SavedThemeState
+import com.tarot.of.moon.core.domain.SpreadPosition
+import com.tarot.of.moon.core.domain.TarotDeck
+import com.tarot.of.moon.feature.archive.ArchiveScreen
+import com.tarot.of.moon.feature.draw.CardRevealScreen
+import com.tarot.of.moon.feature.result.ReadingResultScreen
+import com.tarot.of.moon.feature.settings.MoonThemeGalleryScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -212,6 +212,11 @@ class MainScreenTest {
                             unlockedThemeIds = MoonThemeId.entries.toSet(),
                         )
                     },
+                    onRestorePurchases = {
+                        state = state.copy(
+                            unlockedThemeIds = state.unlockedThemeIds + MoonThemeId.AURORA_SANCTUARY,
+                        )
+                    },
                     onBack = {},
                 )
             }
@@ -219,24 +224,92 @@ class MainScreenTest {
 
         // Midnight Moon is unlocked and active by default
         composeTestRule.onNodeWithText("달빛 테마").assertExists()
-        composeTestRule.onNodeWithText("1 / 4 소장").assertExists()
+        composeTestRule.onNodeWithText("구매 복원").assertExists()
         composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
 
-        // Preview Crimson Eclipse, flip hero card, and purchase
+        // Preview Crimson Eclipse while all 3 paid themes are locked -> bundle offer is shown
         composeTestRule.onNodeWithText("붉은 달").performClick()
         composeTestRule.onNodeWithText("개기월식 · 붉은 달").assertExists()
         composeTestRule.onNodeWithText("카드를 터치해 앞·뒷면 살펴보기").assertExists()
+        composeTestRule.onNodeWithText("프리미엄 3종 한 번에 소장 · ₩2,100 (묶음 할인) ›").assertExists()
         composeTestRule.onNodeWithText("이 테마 소장하기 · ₩900").performClick()
-        composeTestRule.onNodeWithText("2 / 4 소장").assertExists()
+        composeTestRule.onNodeWithText("적용 중").assertExists()
         composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
 
-        // Preview Sakura & Aurora bundle
+        // Once 1 paid theme is owned, bundle offer is hidden to prevent paying more than single prices
         composeTestRule.onNodeWithText("벚꽃 정원").performClick()
         composeTestRule.onNodeWithText("새벽 벚꽃 정원").assertExists()
+        composeTestRule.onNodeWithText("프리미엄 3종 한 번에 소장 · ₩2,100 (묶음 할인) ›").assertDoesNotExist()
+        composeTestRule.onNodeWithText("이 테마 소장하기 · ₩900").performClick()
+        composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
+
+        // Remaining single theme can be purchased individually
         composeTestRule.onNodeWithText("오로라").performClick()
         composeTestRule.onNodeWithText("북극의 오로라").assertExists()
-        composeTestRule.onNodeWithText("프리미엄 3종 모두 소장 · ₩2,100 ›").performClick()
-        composeTestRule.onNodeWithText("4 / 4 소장").assertExists()
+        composeTestRule.onNodeWithText("프리미엄 3종 한 번에 소장 · ₩2,100 (묶음 할인) ›").assertDoesNotExist()
+        composeTestRule.onNodeWithText("이 테마 소장하기 · ₩900").performClick()
+        composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
+    }
+
+    @Test
+    fun bundleOfferUnlocksAllThreePaidThemesWhenNoneOwned() {
+        composeTestRule.setContent {
+            var state by remember { mutableStateOf(SavedThemeState()) }
+            var preview by remember { mutableStateOf(MoonThemeId.MIDNIGHT_MOON) }
+            Theme {
+                MoonThemeGalleryScreen(
+                    themeState = state,
+                    previewThemeId = preview,
+                    onSelectPreview = { preview = it },
+                    onApplyTheme = { state = state.copy(selectedThemeId = it) },
+                    onPurchaseTheme = {},
+                    onPurchaseAllBundle = {
+                        state = state.copy(
+                            selectedThemeId = preview,
+                            unlockedThemeIds = MoonThemeId.entries.toSet(),
+                        )
+                    },
+                    onRestorePurchases = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("오로라").performClick()
+        composeTestRule.onNodeWithText("프리미엄 3종 한 번에 소장 · ₩2,100 (묶음 할인) ›").performClick()
+        composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
+    }
+
+    @Test
+    fun restorePurchasesButtonUnlocksOwnedThemeAfterReinstall() {
+        composeTestRule.setContent {
+            var state by remember { mutableStateOf(SavedThemeState()) }
+            var preview by remember { mutableStateOf(MoonThemeId.MIDNIGHT_MOON) }
+            Theme {
+                MoonThemeGalleryScreen(
+                    themeState = state,
+                    previewThemeId = preview,
+                    onSelectPreview = { preview = it },
+                    onApplyTheme = { state = state.copy(selectedThemeId = it) },
+                    onPurchaseTheme = {},
+                    onPurchaseAllBundle = {},
+                    onRestorePurchases = {
+                        state = state.copy(
+                            unlockedThemeIds = state.unlockedThemeIds + MoonThemeId.AURORA_SANCTUARY,
+                        )
+                    },
+                    onBack = {},
+                )
+            }
+        }
+
+        // Before restore, Aurora is locked
+        composeTestRule.onNodeWithText("오로라").performClick()
+        composeTestRule.onNodeWithText("이 테마 소장하기 · ₩900").assertExists()
+
+        // Tapping top-right 구매 복원 unlocks previously owned theme and enables Apply
+        composeTestRule.onNodeWithText("구매 복원").performClick()
+        composeTestRule.onNodeWithText("이 테마 적용하기").assertExists().performClick()
         composeTestRule.onNodeWithText("✦ 현재 적용 중인 테마").assertExists()
     }
 

@@ -1,0 +1,395 @@
+package com.tarot.of.moon.feature.result
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tarot.of.moon.core.audio.MoonAudioController
+import com.tarot.of.moon.core.designsystem.components.ElementalConstellationChart
+import com.tarot.of.moon.core.designsystem.theme.MoonColors
+import com.tarot.of.moon.core.designsystem.theme.MoonThemeSpec
+import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.TarotReadingResult
+
+@Composable
+internal fun ResultCalloutSurface(
+    title: String,
+    body: String,
+    accentColor: Color,
+    bodyColor: Color,
+    containerColor: Color = accentColor.copy(alpha = 0.08f),
+    borderColor: Color = accentColor.copy(alpha = 0.40f),
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(0.8.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accentColor,
+            )
+            Text(
+                text = body,
+                fontSize = 12.5.sp,
+                lineHeight = 19.sp,
+                color = bodyColor,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ReadingConnectionCard(
+    connectionAnalysis: String,
+    theme: MoonThemeSpec,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = theme.uiGlassSurface,
+        border = BorderStroke(1.dp, theme.uiGlassBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "✦ 세 카드의 연결과 패턴 분석",
+                fontSize = 12.sp,
+                letterSpacing = 1.1.sp,
+                color = MoonColors.CrescentGold,
+            )
+            Text(
+                text = connectionAnalysis,
+                fontSize = 13.5.sp,
+                lineHeight = 22.sp,
+                color = MoonColors.MoonCream.copy(alpha = 0.94f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ReadingSynthesisAndGuidanceCard(
+    result: TarotReadingResult,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MoonColors.CardGlass,
+        border = BorderStroke(1.dp, MoonColors.CardGlassBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "✦ 달빛의 종합 조언 & 실천 가이드",
+                fontSize = 12.sp,
+                letterSpacing = 1.2.sp,
+                color = MoonColors.CrescentGold,
+            )
+            Text(
+                text = result.synthesisGuidance,
+                fontSize = 14.sp,
+                lineHeight = 23.sp,
+                color = MoonColors.MoonCream,
+            )
+
+            if (result.actionChecklist.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "오늘 실천할 3가지 행동",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MoonColors.CrescentGold,
+                    )
+                    result.actionChecklist.forEachIndexed { idx, action ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0x660A0E22),
+                            border = BorderStroke(0.7.dp, MoonColors.CardGlassBorder),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(MoonColors.CrescentGold.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${idx + 1}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MoonColors.CrescentGold,
+                                    )
+                                }
+                                Text(
+                                    text = action,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.5.sp,
+                                    color = MoonColors.MoonCream,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (result.cautionSummary.isNotBlank()) {
+                ResultCalloutSurface(
+                    title = "전체 흐름에서 경계할 점",
+                    body = result.cautionSummary,
+                    accentColor = MoonColors.DustyRose,
+                    bodyColor = MoonColors.MoonSilver,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(116.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ElementalConstellationChart(
+                        balance = result.balance,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Text(
+                        text = "불",
+                        fontSize = 9.sp,
+                        color = MoonColors.CoralWarm,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                    Text(
+                        text = "물",
+                        fontSize = 9.sp,
+                        color = MoonColors.SeafoamMint,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                    Text(
+                        text = "흙",
+                        fontSize = 9.sp,
+                        color = MoonColors.CrescentGold,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                    Text(
+                        text = "바람",
+                        fontSize = 9.sp,
+                        color = MoonColors.PearlLavender,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(Color(result.luckyColorHex))
+                                .border(1.dp, MoonColors.MoonCream.copy(alpha = 0.6f), CircleShape),
+                        )
+                        Text(
+                            text = result.luckyColorName,
+                            fontSize = 13.sp,
+                            color = MoonColors.MoonCream,
+                        )
+                    }
+                    Text(
+                        text = result.luckyMoment,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = MoonColors.MoonSilver,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReadingReflectionNoteCard(
+    noteDraft: String,
+    isSaved: Boolean,
+    focusManager: FocusManager,
+    haptic: HapticFeedback,
+    moonAudio: MoonAudioController,
+    onNoteChange: (String) -> Unit,
+    onSaveReading: () -> Unit,
+    onNewRitual: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MoonColors.CardGlass,
+        border = BorderStroke(1.dp, MoonColors.CardGlassBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val clampedDraft = MoonArchivePolicy.clampNote(noteDraft)
+                OutlinedTextField(
+                    value = clampedDraft,
+                    onValueChange = { onNoteChange(MoonArchivePolicy.clampNote(it)) },
+                    placeholder = {
+                        Text(
+                            text = "오늘 밤의 마음을 한 줄로 남겨 보세요",
+                            fontSize = 13.sp,
+                            color = MoonColors.MoonMuted,
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MoonColors.MoonCream,
+                        unfocusedTextColor = MoonColors.MoonCream,
+                        focusedBorderColor = MoonColors.CrescentGold.copy(alpha = 0.7f),
+                        unfocusedBorderColor = MoonColors.PearlLavender.copy(alpha = 0.25f),
+                        cursorColor = MoonColors.CrescentGold,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "${clampedDraft.length} / ${MoonArchivePolicy.MAX_NOTE_LENGTH}",
+                    fontSize = 11.sp,
+                    color = if (clampedDraft.length >= MoonArchivePolicy.MAX_NOTE_LENGTH) {
+                        MoonColors.CrescentGold
+                    } else {
+                        MoonColors.MoonMuted
+                    },
+                    modifier = Modifier.align(Alignment.End),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSaved) Brush.horizontalGradient(
+                                listOf(
+                                    MoonColors.SeafoamMint.copy(alpha = 0.22f),
+                                    MoonColors.SeafoamMint.copy(alpha = 0.16f),
+                                ),
+                            )
+                            else Brush.horizontalGradient(
+                                listOf(
+                                    MoonColors.CrescentGold.copy(alpha = 0.28f),
+                                    MoonColors.DustyRose.copy(alpha = 0.28f),
+                                ),
+                            ),
+                        )
+                        .border(
+                            1.dp,
+                            if (isSaved) MoonColors.SeafoamMint.copy(alpha = 0.8f) else MoonColors.CrescentGold.copy(alpha = 0.8f),
+                            CircleShape,
+                        )
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            moonAudio.playReadingSeal()
+                            onSaveReading()
+                        }
+                        .padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (isSaved) "✦ 달빛에 새겨짐" else "달빛에 새기기",
+                        fontSize = 13.sp,
+                        letterSpacing = 1.2.sp,
+                        color = if (isSaved) MoonColors.SeafoamMint else MoonColors.MoonCream,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MoonColors.SkyTwilight.copy(alpha = 0.65f))
+                        .border(1.dp, MoonColors.CardGlassBorder, CircleShape)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNewRitual()
+                        }
+                        .padding(horizontal = 20.dp, vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "새로 뽑기",
+                        fontSize = 13.sp,
+                        color = MoonColors.MoonSilver,
+                    )
+                }
+            }
+        }
+    }
+}

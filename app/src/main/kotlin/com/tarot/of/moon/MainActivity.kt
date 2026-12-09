@@ -9,9 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import com.tarot.of.moon.core.designsystem.theme.MoonColors
+import com.tarot.of.moon.core.designsystem.theme.Theme
 import com.tarot.of.moon.ui.main.MoonTarotRoot
-import com.tarot.of.moon.ui.theme.MoonColors
-import com.tarot.of.moon.ui.theme.Theme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

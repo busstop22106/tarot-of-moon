@@ -33,3 +33,14 @@ plugins {
 rootProject.name = "tarot-of-moon"
 
 include(":app")
+include(":core:domain")
+include(":core:data")
+include(":core:audio")
+include(":core:billing")
+include(":core:designsystem")
+include(":feature:sanctuary")
+include(":feature:draw")
+include(":feature:result")
+include(":feature:compendium")
+include(":feature:archive")
+include(":feature:settings")

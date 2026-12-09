@@ -1,8 +1,31 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+  if (keystorePropsFile.exists()) {
+    keystorePropsFile.inputStream().use { load(it) }
+  }
+}
+
+fun signingProp(propKey: String, envKey: String): String? =
+  keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+    ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingProp("storeFile", "TAROT_KEYSTORE_PATH")
+val releaseStorePassword = signingProp("storePassword", "TAROT_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "TAROT_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "TAROT_KEY_PASSWORD")
+val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
+  !releaseStorePassword.isNullOrBlank() &&
+  !releaseKeyAlias.isNullOrBlank() &&
+  !releaseKeyPassword.isNullOrBlank() &&
+  rootProject.file(releaseStoreFilePath).exists()
 
 android {
   namespace = "com.tarot.of.moon"
@@ -15,10 +38,25 @@ android {
     versionName = "1.0"
   }
 
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = rootProject.file(requireNotNull(releaseStoreFilePath))
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
+    }
+  }
+
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
   compileOptions {
@@ -44,6 +82,18 @@ kotlin {
 }
 
 dependencies {
+  implementation(project(":core:domain"))
+  implementation(project(":core:data"))
+  implementation(project(":core:audio"))
+  implementation(project(":core:billing"))
+  implementation(project(":core:designsystem"))
+  implementation(project(":feature:sanctuary"))
+  implementation(project(":feature:draw"))
+  implementation(project(":feature:result"))
+  implementation(project(":feature:compendium"))
+  implementation(project(":feature:archive"))
+  implementation(project(":feature:settings"))
+
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)

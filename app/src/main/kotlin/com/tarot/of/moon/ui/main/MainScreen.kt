@@ -1,7 +1,12 @@
 package com.tarot.of.moon.ui.main
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateOffsetAsState
@@ -29,26 +34,30 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tarot.of.moon.audio.AndroidMoonAudioEngine
-import com.tarot.of.moon.audio.LocalMoonAudio
-import com.tarot.of.moon.data.TarotDeck
-import com.tarot.of.moon.domain.LocalMoonTheme
-import com.tarot.of.moon.domain.MoonArchivePolicy
-import com.tarot.of.moon.domain.MoonThemes
-import com.tarot.of.moon.ui.components.MonumentValleyWorld
-import com.tarot.of.moon.ui.components.MoonConfirmDialog
-import com.tarot.of.moon.ui.components.WorldPhase
-import com.tarot.of.moon.ui.theme.MoonColors
-import com.tarot.of.moon.ui.screens.ArchiveScreen
-import com.tarot.of.moon.ui.screens.CardCompendiumScreen
-import com.tarot.of.moon.ui.screens.CardDrawScreen
-import com.tarot.of.moon.ui.screens.CardRevealScreen
-import com.tarot.of.moon.ui.screens.MoonSettingsScreen
-import com.tarot.of.moon.ui.screens.MoonThemeGalleryScreen
-import com.tarot.of.moon.ui.screens.ReadingResultScreen
-import com.tarot.of.moon.ui.screens.SanctuaryScreen
+import com.tarot.of.moon.core.audio.AndroidMoonAudioEngine
+import com.tarot.of.moon.core.audio.LocalMoonAudio
+import com.tarot.of.moon.core.designsystem.animation.LocalMoonAnimatedVisibilityScope
+import com.tarot.of.moon.core.designsystem.animation.LocalMoonSharedTransitionScope
+import com.tarot.of.moon.core.designsystem.components.MonumentValleyWorld
+import com.tarot.of.moon.core.designsystem.components.MoonConfirmDialog
+import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
+import com.tarot.of.moon.core.designsystem.theme.MoonColors
+import com.tarot.of.moon.core.designsystem.theme.MoonThemes
+import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.TarotDeck
+import com.tarot.of.moon.feature.archive.ArchiveScreen
+import com.tarot.of.moon.feature.compendium.CardCompendiumScreen
+import com.tarot.of.moon.feature.draw.CardDrawScreen
+import com.tarot.of.moon.feature.draw.CardRevealScreen
+import com.tarot.of.moon.feature.result.ReadingResultScreen
+import com.tarot.of.moon.feature.sanctuary.SanctuaryScreen
+import com.tarot.of.moon.feature.settings.MoonSettingsScreen
+import com.tarot.of.moon.feature.settings.MoonThemeGalleryScreen
 
 private object NoOpHapticFeedback : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
@@ -64,6 +73,7 @@ fun MoonTarotRoot(
     val archiveInsights by viewModel.archiveInsights.collectAsStateWithLifecycle()
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val themeState by viewModel.themeState.collectAsStateWithLifecycle()
+    val billingState by viewModel.billingState.collectAsStateWithLifecycle()
     val activeTheme = MoonThemes.of(themeState.selectedThemeId)
     val worldDisplayTheme = if (uiState.route == MoonRoute.THEMES) {
         MoonThemes.of(uiState.previewThemeId)
@@ -72,7 +82,18 @@ fun MoonTarotRoot(
     }
     val effectiveHaptic = NoOpHapticFeedback
 
-    val appContext = LocalContext.current.applicationContext
+    val hostContext = LocalContext.current
+    val appContext = hostContext.applicationContext
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPurchasesSilently()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val audioEngine = remember(appContext) { AndroidMoonAudioEngine(appContext) }
     audioEngine.isEnabled = appSettings.soundEnabled
     DisposableEffect(audioEngine) {
@@ -90,16 +111,7 @@ fun MoonTarotRoot(
         label = "skyParallax",
     )
 
-    val worldPhase = when (uiState.route) {
-        MoonRoute.SANCTUARY -> WorldPhase.SANCTUARY
-        MoonRoute.DRAW -> WorldPhase.SHUFFLE_DRAW
-        MoonRoute.REVEAL -> WorldPhase.REVEAL
-        MoonRoute.THEMES -> WorldPhase.REVEAL
-        MoonRoute.RESULT -> WorldPhase.RESULT
-        MoonRoute.ARCHIVE,
-        MoonRoute.COMPENDIUM, -> WorldPhase.ARCHIVE
-        MoonRoute.SETTINGS -> WorldPhase.SETTINGS
-    }
+    val worldPhase = uiState.route.toWorldPhase()
 
     CompositionLocalProvider(
         LocalHapticFeedback provides effectiveHaptic,
@@ -136,27 +148,38 @@ fun MoonTarotRoot(
             modifier = Modifier.fillMaxSize(),
         )
 
-        AnimatedContent(
-            targetState = uiState.route,
-            transitionSpec = {
-                if (initialState == MoonRoute.SANCTUARY && targetState == MoonRoute.DRAW) {
-                    (fadeIn(tween(520, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.94f, animationSpec = tween(520, easing = FastOutSlowInEasing))) togetherWith
-                        fadeOut(tween(420, easing = FastOutSlowInEasing))
-                } else {
-                    (fadeIn(tween(460, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.96f, animationSpec = tween(460, easing = FastOutSlowInEasing))) togetherWith
-                        (fadeOut(tween(260, easing = FastOutSlowInEasing)) +
-                            scaleOut(targetScale = 1.02f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
-                }
-            },
-            label = "moonStageTransition",
-        ) { route ->
-            when (route) {
+        @OptIn(ExperimentalSharedTransitionApi::class)
+        SharedTransitionLayout {
+            AnimatedContent(
+                targetState = uiState.route,
+                transitionSpec = {
+                    if (initialState == MoonRoute.SANCTUARY && targetState == MoonRoute.DRAW) {
+                        (fadeIn(tween(520, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.94f, animationSpec = tween(520, easing = FastOutSlowInEasing))) togetherWith
+                            fadeOut(tween(420, easing = FastOutSlowInEasing))
+                    } else if (initialState == MoonRoute.DRAW && targetState == MoonRoute.REVEAL) {
+                        fadeIn(tween(440, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(260, easing = FastOutSlowInEasing))
+                    } else {
+                        (fadeIn(tween(460, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(460, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(260, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 1.02f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
+                    }
+                },
+                label = "moonStageTransition",
+            ) { route ->
+                CompositionLocalProvider(
+                    LocalMoonSharedTransitionScope provides this@SharedTransitionLayout,
+                    LocalMoonAnimatedVisibilityScope provides this@AnimatedContent,
+                ) {
+                    when (route) {
                 MoonRoute.SANCTUARY -> SanctuaryScreen(
                     selectedIntention = uiState.intention,
                     dailyDraw = dailyDraw,
                     footerMode = uiState.sanctuaryFooterMode,
+                    showSwipeHint = uiState.showSanctuarySwipeHint,
+                    onDismissSwipeHint = viewModel::dismissSanctuarySwipeHint,
                     onSelectIntention = viewModel::selectIntention,
                     onBeginRitual = viewModel::startNewRitual,
                     onOpenArchive = viewModel::openArchive,
@@ -230,12 +253,21 @@ fun MoonTarotRoot(
                 MoonRoute.THEMES -> MoonThemeGalleryScreen(
                     themeState = themeState,
                     previewThemeId = uiState.previewThemeId,
+                    billingState = billingState,
                     onSelectPreview = viewModel::previewTheme,
                     onApplyTheme = viewModel::applyTheme,
-                    onPurchaseTheme = viewModel::purchaseTheme,
-                    onPurchaseAllBundle = viewModel::purchaseAllThemesBundle,
+                    onPurchaseTheme = { themeId ->
+                        hostContext.findActivity()?.let { viewModel.purchaseTheme(it, themeId) }
+                    },
+                    onPurchaseAllBundle = {
+                        hostContext.findActivity()?.let { viewModel.purchaseAllThemesBundle(it) }
+                    },
+                    onRestorePurchases = viewModel::restoreThemePurchases,
+                    onDismissBillingMessage = viewModel::dismissBillingMessage,
                     onBack = { viewModel.navigateBack() },
                 )
+            }
+                }
             }
         }
 
@@ -252,4 +284,10 @@ fun MoonTarotRoot(
         }
     }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
