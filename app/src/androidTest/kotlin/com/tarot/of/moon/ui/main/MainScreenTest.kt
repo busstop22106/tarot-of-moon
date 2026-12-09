@@ -85,7 +85,7 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("테마 변경").assertExists()
         composeTestRule.onNodeWithText("기록 초기화").assertExists()
         composeTestRule.onNodeWithText("개인정보정책").assertExists()
-        composeTestRule.onNodeWithText("앱버전 v1.0.0").assertExists()
+        composeTestRule.onNodeWithText("앱버전 v1.0.2").assertExists()
         composeTestRule.onNodeWithText("역방향 켜짐").assertDoesNotExist()
         composeTestRule.onNodeWithText("역방향 꺼짐").assertDoesNotExist()
         composeTestRule.onNodeWithText("초기화").assertDoesNotExist()

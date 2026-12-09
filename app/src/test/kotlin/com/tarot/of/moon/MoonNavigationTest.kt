@@ -18,5 +18,6 @@ class MoonNavigationTest {
         assertEquals(WorldPhase.ARCHIVE, MoonRoute.ARCHIVE.toWorldPhase())
         assertEquals(WorldPhase.ARCHIVE, MoonRoute.COMPENDIUM.toWorldPhase())
         assertEquals(WorldPhase.SETTINGS, MoonRoute.SETTINGS.toWorldPhase())
+        assertEquals(WorldPhase.SETTINGS, MoonRoute.PRIVACY_POLICY.toWorldPhase())
     }
 }

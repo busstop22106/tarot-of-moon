@@ -1,5 +1,7 @@
 package com.tarot.of.moon.feature.settings
 
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +43,37 @@ import com.tarot.of.moon.core.designsystem.theme.LocalMoonTheme
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
 import com.tarot.of.moon.core.domain.MoonAppSettings
 
+fun formatMoonAppVersionName(versionCode: Long): String {
+    val safeCode = versionCode.coerceAtLeast(0L)
+    val major = 1L + (safeCode / 100L)
+    val minor = (safeCode / 10L) % 10L
+    val patch = safeCode % 10L
+    return "$major.$minor.$patch"
+}
+
+@Composable
+private fun rememberMoonAppVersionName(): String {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            val pm = context.packageManager
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, 0)
+            }
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            formatMoonAppVersionName(versionCode)
+        }.getOrDefault("1.0.0")
+    }
+}
+
 @Composable
 fun MoonSettingsScreen(
     settings: MoonAppSettings,
@@ -53,6 +87,7 @@ fun MoonSettingsScreen(
 ) {
     val moonAudio = LocalMoonAudio.current
     val theme = LocalMoonTheme.current
+    val appVersionName = rememberMoonAppVersionName()
     var showResetConfirm by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -142,7 +177,7 @@ fun MoonSettingsScreen(
             )
 
             SettingsMinimalItem(
-                label = "앱버전 v1.0.0",
+                label = "앱버전 v$appVersionName",
                 labelColor = theme.uiTextCream.copy(alpha = 0.72f),
                 onClick = null,
                 icon = {

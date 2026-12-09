@@ -30,12 +30,15 @@ val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
 android {
   namespace = "com.tarot.of.moon"
   compileSdk = 37
+  val appVersionCode = 2
+  val appVersionName =
+    "${1 + appVersionCode / 100}.${(appVersionCode / 10) % 10}.${appVersionCode % 10}"
   defaultConfig {
     applicationId = "com.tarot.of.moon"
     minSdk = 26
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.0"
+    versionCode = appVersionCode
+    versionName = appVersionName
   }
 
   signingConfigs {
