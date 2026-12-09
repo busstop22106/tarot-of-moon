@@ -222,6 +222,7 @@ fun MoonTarotRoot(
                             onFocusCard = viewModel::focusResultCard,
                             onNoteChange = viewModel::updateNoteDraft,
                             onSaveReading = viewModel::saveCurrentReading,
+                            onOpenArchive = viewModel::openArchiveFromSavedResult,
                             onNewRitual = viewModel::startNewRitual,
                             onBack = { viewModel.navigateBack() },
                         )

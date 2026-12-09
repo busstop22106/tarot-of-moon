@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.tarot.of.moon.core.data.ReadingArchiveRepository
 import com.tarot.of.moon.core.designsystem.theme.Theme
 import com.tarot.of.moon.core.domain.DrawnCard
@@ -187,6 +188,51 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("✦ 세 카드의 연결과 패턴 분석").assertExists()
         composeTestRule.onNodeWithText("오늘 실천할 3가지 행동").assertExists()
         composeTestRule.onNodeWithText("전체 흐름에서 경계할 점").assertExists()
+    }
+
+    @Test
+    fun readingResultSavedButtonNavigatesToArchive() {
+        val sample = TarotDeck.allCards.take(3)
+        val reading = LocalTarotEngine.buildReading(
+            drawnCards = listOf(
+                DrawnCard(sample[0], false, SpreadPosition.PAST),
+                DrawnCard(sample[1], false, SpreadPosition.PRESENT),
+                DrawnCard(sample[2], false, SpreadPosition.FUTURE),
+            ),
+            intention = ReadingIntention.GENERAL,
+        )
+        var saveCount = 0
+        var openArchiveCount = 0
+
+        composeTestRule.setContent {
+            var saved by remember { mutableStateOf(false) }
+            Theme {
+                ReadingResultScreen(
+                    result = reading,
+                    focusedCardIndex = 0,
+                    noteDraft = "",
+                    isSaved = saved,
+                    openedFromArchive = false,
+                    onFocusCard = {},
+                    onNoteChange = {},
+                    onSaveReading = {
+                        saveCount++
+                        saved = true
+                    },
+                    onOpenArchive = { openArchiveCount++ },
+                    onNewRitual = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("달빛에 새기기").performScrollTo().performClick()
+        assertEquals(1, saveCount)
+        assertEquals(0, openArchiveCount)
+
+        composeTestRule.onNodeWithText("✦ 달빛에 새겨짐").performScrollTo().performClick()
+        assertEquals(1, saveCount)
+        assertEquals(1, openArchiveCount)
     }
 
     @Test

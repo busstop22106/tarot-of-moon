@@ -321,6 +321,25 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun openArchiveFromSavedResult() {
+        val result = _uiState.value.currentResult
+        val trimmedNote = MoonArchivePolicy.clampNote(_uiState.value.noteDraft).trim()
+        if (result != null && result.userNote.trim() != trimmedNote) {
+            val updated = result.copy(userNote = trimmedNote)
+            viewModelScope.launch {
+                repository.saveReading(updated)
+            }
+            _uiState.update {
+                it.copy(
+                    currentResult = updated,
+                    route = MoonRoute.ARCHIVE,
+                )
+            }
+        } else {
+            openArchive()
+        }
+    }
+
     fun openArchive() {
         _uiState.update { it.copy(route = MoonRoute.ARCHIVE) }
     }

@@ -68,6 +68,7 @@ fun ReadingResultScreen(
     onFocusCard: (Int) -> Unit,
     onNoteChange: (String) -> Unit,
     onSaveReading: () -> Unit,
+    onOpenArchive: () -> Unit = {},
     onNewRitual: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -393,6 +394,7 @@ fun ReadingResultScreen(
                 moonAudio = moonAudio,
                 onNoteChange = onNoteChange,
                 onSaveReading = onSaveReading,
+                onOpenArchive = onOpenArchive,
                 onNewRitual = onNewRitual,
             )
 

@@ -276,6 +276,7 @@ internal fun ReadingReflectionNoteCard(
     moonAudio: MoonAudioController,
     onNoteChange: (String) -> Unit,
     onSaveReading: () -> Unit,
+    onOpenArchive: () -> Unit,
     onNewRitual: () -> Unit,
 ) {
     Surface(
@@ -356,9 +357,16 @@ internal fun ReadingReflectionNoteCard(
                             CircleShape,
                         )
                         .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            moonAudio.playReadingSeal()
-                            onSaveReading()
+                            focusManager.clearFocus()
+                            if (isSaved) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                moonAudio.playSoftTouch()
+                                onOpenArchive()
+                            } else {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                moonAudio.playReadingSeal()
+                                onSaveReading()
+                            }
                         }
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
