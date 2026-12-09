@@ -18,3 +18,4 @@ keystore/
 keystore.properties
 *.jks
 *.keystore
+store_assets/
