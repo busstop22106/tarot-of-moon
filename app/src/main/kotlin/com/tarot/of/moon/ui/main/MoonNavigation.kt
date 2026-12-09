@@ -11,6 +11,7 @@ enum class MoonRoute {
     COMPENDIUM,
     SETTINGS,
     THEMES,
+    PRIVACY_POLICY,
 }
 
 internal fun MoonRoute.toWorldPhase(): WorldPhase = when (this) {
@@ -21,5 +22,6 @@ internal fun MoonRoute.toWorldPhase(): WorldPhase = when (this) {
     MoonRoute.RESULT -> WorldPhase.RESULT
     MoonRoute.ARCHIVE,
     MoonRoute.COMPENDIUM, -> WorldPhase.ARCHIVE
-    MoonRoute.SETTINGS -> WorldPhase.SETTINGS
+    MoonRoute.SETTINGS,
+    MoonRoute.PRIVACY_POLICY, -> WorldPhase.SETTINGS
 }

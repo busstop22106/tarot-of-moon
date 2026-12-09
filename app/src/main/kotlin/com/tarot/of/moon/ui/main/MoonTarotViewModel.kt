@@ -352,6 +352,10 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(route = MoonRoute.SETTINGS) }
     }
 
+    fun openPrivacyPolicy() {
+        _uiState.update { it.copy(route = MoonRoute.PRIVACY_POLICY) }
+    }
+
     fun openThemes(fromRoute: MoonRoute = _uiState.value.route) {
         val safeReturn = if (fromRoute == MoonRoute.THEMES) MoonRoute.SANCTUARY else fromRoute
         _uiState.update {
@@ -471,6 +475,10 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
             MoonRoute.THEMES -> {
                 val target = _uiState.value.themeReturnRoute
                 _uiState.update { it.copy(route = target) }
+                true
+            }
+            MoonRoute.PRIVACY_POLICY -> {
+                openSettings()
                 true
             }
         }

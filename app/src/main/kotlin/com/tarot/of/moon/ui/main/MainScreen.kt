@@ -56,6 +56,7 @@ import com.tarot.of.moon.feature.draw.CardDrawScreen
 import com.tarot.of.moon.feature.draw.CardRevealScreen
 import com.tarot.of.moon.feature.result.ReadingResultScreen
 import com.tarot.of.moon.feature.sanctuary.SanctuaryScreen
+import com.tarot.of.moon.feature.settings.MoonPrivacyPolicyScreen
 import com.tarot.of.moon.feature.settings.MoonSettingsScreen
 import com.tarot.of.moon.feature.settings.MoonThemeGalleryScreen
 
@@ -247,7 +248,12 @@ fun MoonTarotRoot(
                     savedCount = savedReadings.size,
                     onToggleSound = viewModel::setSoundEnabled,
                     onOpenThemes = { viewModel.openThemes(MoonRoute.SETTINGS) },
+                    onOpenPrivacyPolicy = viewModel::openPrivacyPolicy,
                     onClearAllReadings = viewModel::clearAllArchiveReadings,
+                    onBack = { viewModel.navigateBack() },
+                )
+
+                MoonRoute.PRIVACY_POLICY -> MoonPrivacyPolicyScreen(
                     onBack = { viewModel.navigateBack() },
                 )
 

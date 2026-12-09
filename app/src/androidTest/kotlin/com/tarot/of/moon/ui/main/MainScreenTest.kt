@@ -85,7 +85,7 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("테마 변경").assertExists()
         composeTestRule.onNodeWithText("기록 초기화").assertExists()
         composeTestRule.onNodeWithText("개인정보정책").assertExists()
-        composeTestRule.onNodeWithText("앱버전").assertExists()
+        composeTestRule.onNodeWithText("앱버전 v1.0.0").assertExists()
         composeTestRule.onNodeWithText("역방향 켜짐").assertDoesNotExist()
         composeTestRule.onNodeWithText("역방향 꺼짐").assertDoesNotExist()
         composeTestRule.onNodeWithText("초기화").assertDoesNotExist()
@@ -95,13 +95,11 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("촉각 햅틱 진동").assertDoesNotExist()
         composeTestRule.onNodeWithText("홈 하단 화면").assertDoesNotExist()
 
-        // Verify 앱버전 and 개인정보정책 dialogs open from their menu buttons
-        composeTestRule.onNodeWithText("앱버전").performClick()
-        composeTestRule.onNodeWithText("달의 타로 · v1.0.0").assertExists()
-        composeTestRule.onNodeWithText("확인").performClick()
-
+        // Verify 개인정보정책 opens the in-app WebView screen and Back returns to Settings (앱버전 is display-only)
         composeTestRule.onNodeWithText("개인정보정책").performClick()
-        composeTestRule.onNodeWithText("확인").performClick()
+        composeTestRule.onNodeWithText("개인정보정책").assertExists()
+        composeTestRule.onNodeWithContentDescription("뒤로 가기").performClick()
+        composeTestRule.onNodeWithText("테마 변경").assertExists()
 
         // Clicking 테마 변경 opens Theme Gallery and Back returns to Settings
         composeTestRule.onNodeWithText("테마 변경").performClick()

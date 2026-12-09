@@ -46,6 +46,7 @@ fun MoonSettingsScreen(
     savedCount: Int,
     onToggleSound: (Boolean) -> Unit,
     onOpenThemes: () -> Unit = {},
+    onOpenPrivacyPolicy: () -> Unit = {},
     onClearAllReadings: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -53,8 +54,6 @@ fun MoonSettingsScreen(
     val moonAudio = LocalMoonAudio.current
     val theme = LocalMoonTheme.current
     var showResetConfirm by remember { mutableStateOf(false) }
-    var showPrivacyInfo by remember { mutableStateOf(false) }
-    var showVersionInfo by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -137,19 +136,21 @@ fun MoonSettingsScreen(
                 labelColor = theme.uiTextCream,
                 onClick = {
                     moonAudio.playSoftTouch()
-                    showPrivacyInfo = true
+                    onOpenPrivacyPolicy()
                 },
                 icon = { SettingsPrivacyShieldIcon(tint = theme.uiTextCream, size = 28.dp) },
             )
 
             SettingsMinimalItem(
-                label = "앱버전",
-                labelColor = theme.uiTextCream,
-                onClick = {
-                    moonAudio.playSoftTouch()
-                    showVersionInfo = true
+                label = "앱버전 v1.0.0",
+                labelColor = theme.uiTextCream.copy(alpha = 0.72f),
+                onClick = null,
+                icon = {
+                    SettingsAppVersionIcon(
+                        tint = theme.uiTextCream.copy(alpha = 0.72f),
+                        size = 28.dp,
+                    )
                 },
-                icon = { SettingsAppVersionIcon(tint = theme.uiTextCream, size = 28.dp) },
             )
         }
         }
@@ -172,28 +173,6 @@ fun MoonSettingsScreen(
                 onDismiss = { showResetConfirm = false },
             )
         }
-
-        if (showPrivacyInfo) {
-            MoonConfirmDialog(
-                title = "개인정보정책",
-                body = "달의 타로는 로그인이나 외부 서버를 사용하지 않으며, 모든 리딩과 기록은 기기 내부에만 안전하게 저장됩니다.",
-                confirmLabel = null,
-                confirmAccent = theme.uiAccentPrimary,
-                dismissLabel = "확인",
-                onDismiss = { showPrivacyInfo = false },
-            )
-        }
-
-        if (showVersionInfo) {
-            MoonConfirmDialog(
-                title = "달의 타로 · v1.0.0",
-                body = null,
-                confirmLabel = null,
-                confirmAccent = theme.uiAccentPrimary,
-                dismissLabel = "확인",
-                onDismiss = { showVersionInfo = false },
-            )
-        }
     }
 }
 
@@ -201,17 +180,20 @@ fun MoonSettingsScreen(
 private fun SettingsMinimalItem(
     label: String,
     labelColor: Color,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     icon: @Composable () -> Unit,
 ) {
+    val itemModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        )
+    } else {
+        Modifier
+    }
     Column(
-        modifier = Modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 24.dp, vertical = 6.dp),
+        modifier = itemModifier.padding(horizontal = 24.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
