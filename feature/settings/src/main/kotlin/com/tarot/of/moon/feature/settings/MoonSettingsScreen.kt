@@ -178,11 +178,11 @@ fun MoonSettingsScreen(
 
             SettingsMinimalItem(
                 label = "앱버전 v$appVersionName",
-                labelColor = theme.uiTextCream.copy(alpha = 0.72f),
+                labelColor = theme.uiTextCream,
                 onClick = null,
                 icon = {
                     SettingsAppVersionIcon(
-                        tint = theme.uiTextCream.copy(alpha = 0.72f),
+                        tint = theme.uiTextCream,
                         size = 28.dp,
                     )
                 },
