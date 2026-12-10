@@ -168,6 +168,11 @@ fun ReadingResultScreen(
                 )
             }
 
+            ReadingCandidVerdictCard(
+                result = result,
+                theme = theme,
+            )
+
             // Interactive 3-Card Selector Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -311,6 +316,15 @@ fun ReadingResultScreen(
                             )
                         }
 
+                        if (insight.reversedLens.isNotBlank()) {
+                            ResultCalloutSurface(
+                                title = "✧ 역방향의 실제 작동 방식",
+                                body = insight.reversedLens,
+                                accentColor = MoonColors.DustyRose,
+                                bodyColor = MoonColors.MoonCream.copy(alpha = 0.92f),
+                            )
+                        }
+
                         Text(
                             text = insight.interpretation,
                             fontSize = 14.sp,
@@ -380,6 +394,8 @@ fun ReadingResultScreen(
             if (result.connectionAnalysis.isNotBlank()) {
                 ReadingConnectionCard(
                     connectionAnalysis = result.connectionAnalysis,
+                    innerVsOuterNote = result.innerVsOuterNote,
+                    intention = result.intention,
                     theme = theme,
                 )
             }

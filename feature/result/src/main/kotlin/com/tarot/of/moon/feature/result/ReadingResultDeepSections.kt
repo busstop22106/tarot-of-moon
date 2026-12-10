@@ -38,6 +38,7 @@ import com.tarot.of.moon.core.designsystem.components.ElementalConstellationChar
 import com.tarot.of.moon.core.designsystem.theme.MoonColors
 import com.tarot.of.moon.core.designsystem.theme.MoonThemeSpec
 import com.tarot.of.moon.core.domain.MoonArchivePolicy
+import com.tarot.of.moon.core.domain.ReadingIntention
 import com.tarot.of.moon.core.domain.TarotReadingResult
 
 @Composable
@@ -77,8 +78,63 @@ internal fun ResultCalloutSurface(
 }
 
 @Composable
+internal fun ReadingCandidVerdictCard(
+    result: TarotReadingResult,
+    theme: MoonThemeSpec,
+) {
+    if (result.candidVerdict.isBlank()) return
+    val signalColor = Color(result.flowSignal.accentHex)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = theme.uiGlassSurface,
+        border = BorderStroke(1.dp, signalColor.copy(alpha = 0.48f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "✦ 솔직한 핵심 결론",
+                    fontSize = 11.5.sp,
+                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = signalColor,
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = signalColor.copy(alpha = 0.16f),
+                    border = BorderStroke(0.8.dp, signalColor.copy(alpha = 0.55f)),
+                ) {
+                    Text(
+                        text = result.flowSignal.badgeLabel,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = signalColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Text(
+                text = result.candidVerdict,
+                fontSize = 13.5.sp,
+                lineHeight = 21.5.sp,
+                color = MoonColors.MoonCream.copy(alpha = 0.96f),
+            )
+        }
+    }
+}
+
+@Composable
 internal fun ReadingConnectionCard(
     connectionAnalysis: String,
+    innerVsOuterNote: String,
+    intention: ReadingIntention,
     theme: MoonThemeSpec,
 ) {
     Surface(
@@ -89,10 +145,10 @@ internal fun ReadingConnectionCard(
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "✦ 세 카드의 연결과 패턴 분석",
+                text = "✦ 세 카드의 조합 스토리텔링",
                 fontSize = 12.sp,
                 letterSpacing = 1.1.sp,
                 color = MoonColors.CrescentGold,
@@ -103,6 +159,20 @@ internal fun ReadingConnectionCard(
                 lineHeight = 22.sp,
                 color = MoonColors.MoonCream.copy(alpha = 0.94f),
             )
+            if (innerVsOuterNote.isNotBlank()) {
+                ResultCalloutSurface(
+                    title = if (intention == ReadingIntention.LOVE) {
+                        "✦ 두 사람의 온도차 · 겉과 속"
+                    } else {
+                        "✦ 겉모습과 숨은 현실 변수"
+                    },
+                    body = innerVsOuterNote,
+                    accentColor = MoonColors.PearlLavender,
+                    bodyColor = MoonColors.MoonCream.copy(alpha = 0.92f),
+                    containerColor = Color(0x660A0E22),
+                    borderColor = MoonColors.PearlLavender.copy(alpha = 0.36f),
+                )
+            }
         }
     }
 }
@@ -133,6 +203,26 @@ internal fun ReadingSynthesisAndGuidanceCard(
                 lineHeight = 23.sp,
                 color = MoonColors.MoonCream,
             )
+
+            if (result.doNowAction.isNotBlank() && result.avoidNowAction.isNotBlank()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ResultCalloutSurface(
+                        title = "✦ 지금 바로 할 한 가지",
+                        body = result.doNowAction,
+                        accentColor = MoonColors.SeafoamMint,
+                        bodyColor = MoonColors.MoonCream,
+                    )
+                    ResultCalloutSurface(
+                        title = "✕ 지금 절대 피할 한 가지",
+                        body = result.avoidNowAction,
+                        accentColor = MoonColors.DustyRose,
+                        bodyColor = MoonColors.MoonCream.copy(alpha = 0.92f),
+                    )
+                }
+            }
 
             if (result.actionChecklist.isNotEmpty()) {
                 Column(

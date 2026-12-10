@@ -109,10 +109,21 @@ data class DrawnCard(
         get() = card.keywords
 }
 
+enum class ReadingFlowSignal(
+    val badgeLabel: String,
+    val accentHex: Long,
+) {
+    FAVORABLE("추진 · 긍정 흐름", 0xFF7BC4BE),
+    TURNING_POINT("반전 · 전환 국면", 0xFFF3D593),
+    MEASURED("속도 조절 · 조건 확인", 0xFFB8C4EC),
+    CAUTIOUS("잠시 멈춤 · 현실 점검", 0xFFE5989B),
+}
+
 data class CardPositionInsight(
     val drawnCard: DrawnCard,
     val headline: String,
     val interpretation: String,
+    val reversedLens: String = "",
     val symbolismNote: String = "",
     val chapterAdvice: String = "",
     val cautionNote: String = "",
@@ -133,9 +144,14 @@ data class TarotReadingResult(
     val drawnCards: List<DrawnCard>,
     val title: String,
     val arcSummary: String,
+    val flowSignal: ReadingFlowSignal = ReadingFlowSignal.MEASURED,
+    val candidVerdict: String = "",
     val cardInsights: List<CardPositionInsight>,
     val connectionAnalysis: String = "",
+    val innerVsOuterNote: String = "",
     val synthesisGuidance: String,
+    val doNowAction: String = "",
+    val avoidNowAction: String = "",
     val actionChecklist: List<String> = emptyList(),
     val cautionSummary: String = "",
     val luckyColorName: String,

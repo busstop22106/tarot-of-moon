@@ -40,6 +40,7 @@ object LocalTarotEngine {
                 drawnCard = drawn,
                 headline = buildPositionHeadline(drawn, intention),
                 interpretation = buildCardInterpretation(drawn, intention),
+                reversedLens = TarotCombinationEngine.buildReversedLens(drawn),
                 symbolismNote = TarotDeepLore.buildDeepCardSymbolism(drawn.card, drawn.isReversed),
                 chapterAdvice = buildSlotAdvice(drawn, intention),
                 cautionNote = TarotDeepLore.buildCautionNote(drawn.card, drawn.isReversed, intention),
@@ -55,8 +56,12 @@ object LocalTarotEngine {
 
         val title = buildReadingTitle(present, future, intention, majorCount)
         val arcSummary = buildArcSummary(past, present, future, intention, majorCount, uprightCount, dominantElement)
+        val flowSignal = TarotCombinationEngine.resolveFlowSignal(past, present, future, majorCount)
+        val candidVerdict = TarotCombinationEngine.buildCandidVerdict(past, present, future, intention, flowSignal)
         val connectionAnalysis = buildConnectionAnalysis(past, present, future, intention, majorCount, uprightCount)
+        val innerVsOuterNote = TarotCombinationEngine.buildInnerVsOuterNote(past, present, future, intention)
         val synthesis = buildSynthesisGuidance(past, present, future, intention, dominantElement, uprightCount)
+        val (doNowAction, avoidNowAction) = TarotCombinationEngine.buildDoAndAvoidNow(present, future, intention, flowSignal)
         val actionChecklist = buildActionChecklist(past, present, future, intention, dominantElement)
         val cautionSummary = buildCautionSummary(past, present, future, intention, uprightCount, dominantElement)
         val hint = elementHints[dominantElement] ?: elementHints.getValue(TarotElement.AETHER)
@@ -68,9 +73,14 @@ object LocalTarotEngine {
             drawnCards = drawnCards,
             title = title,
             arcSummary = arcSummary,
+            flowSignal = flowSignal,
+            candidVerdict = candidVerdict,
             cardInsights = insights,
             connectionAnalysis = connectionAnalysis,
+            innerVsOuterNote = innerVsOuterNote,
             synthesisGuidance = synthesis,
+            doNowAction = doNowAction,
+            avoidNowAction = avoidNowAction,
             actionChecklist = actionChecklist,
             cautionSummary = cautionSummary,
             luckyColorName = hint.name,
@@ -374,7 +384,8 @@ object LocalTarotEngine {
                 })만 한 박자 살펴 보완하면 전체 균형이 완벽히 살아납니다."
         }
 
-        return "$bridgeLine $suitLine $patternLine"
+        val combinationStory = TarotCombinationEngine.buildPairCombinationStory(past, present, future, intention)
+        return "$bridgeLine $combinationStory\n\n$suitLine $patternLine"
     }
 
     private fun buildActionChecklist(
