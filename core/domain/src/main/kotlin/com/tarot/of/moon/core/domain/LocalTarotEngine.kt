@@ -65,6 +65,14 @@ object LocalTarotEngine {
         val actionChecklist = buildActionChecklist(past, present, future, intention, dominantElement)
         val cautionSummary = buildCautionSummary(past, present, future, intention, uprightCount, dominantElement)
         val hint = elementHints[dominantElement] ?: elementHints.getValue(TarotElement.AETHER)
+        val talisman = TarotCombinationEngine.buildLuckyTalisman(
+            past = past,
+            present = present,
+            future = future,
+            intention = intention,
+            dominantElement = dominantElement,
+            balance = balance,
+        )
 
         return TarotReadingResult(
             id = id,
@@ -86,6 +94,12 @@ object LocalTarotEngine {
             luckyColorName = hint.name,
             luckyColorHex = hint.hex,
             luckyMoment = hint.moment,
+            luckyNumber = talisman.number,
+            luckyNumberNote = talisman.numberNote,
+            luckyItem = talisman.item,
+            luckyItemNote = talisman.itemNote,
+            luckyPlace = talisman.place,
+            luckyTime = talisman.time,
             balance = balance,
             userNote = userNote,
         )

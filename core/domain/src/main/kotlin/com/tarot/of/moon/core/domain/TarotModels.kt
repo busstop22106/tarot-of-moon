@@ -157,6 +157,12 @@ data class TarotReadingResult(
     val luckyColorName: String,
     val luckyColorHex: Long,
     val luckyMoment: String,
+    val luckyNumber: String = "",
+    val luckyNumberNote: String = "",
+    val luckyItem: String = "",
+    val luckyItemNote: String = "",
+    val luckyPlace: String = "",
+    val luckyTime: String = "",
     val balance: ElementalBalance,
     val userNote: String = "",
 )

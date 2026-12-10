@@ -71,4 +71,25 @@ class TarotCombinationReadingTest {
         assertTrue(result.cardInsights[1].reversedLens.contains("내면화"))
         assertTrue(result.cardInsights[2].reversedLens.contains("지연"))
     }
+
+    @Test
+    fun luckyTalismanGeneratesConsistentNumberItemPlaceAndTime() {
+        val repeatedDrawn = listOf(
+            DrawnCard(card("cups-7"), isReversed = false, position = SpreadPosition.PAST),
+            DrawnCard(card("wands-7"), isReversed = false, position = SpreadPosition.PRESENT),
+            DrawnCard(card("pentacles-3"), isReversed = false, position = SpreadPosition.FUTURE),
+        )
+        ReadingIntention.entries.forEach { intention ->
+            val first = LocalTarotEngine.buildReading(repeatedDrawn, intention)
+            val second = LocalTarotEngine.buildReading(repeatedDrawn, intention)
+            assertEquals("7", first.luckyNumber)
+            assertTrue(first.luckyNumberNote.contains("공명"))
+            assertTrue(first.luckyItem.isNotBlank())
+            assertTrue(first.luckyItemNote.isNotBlank())
+            assertTrue(first.luckyPlace.isNotBlank())
+            assertTrue(first.luckyTime.isNotBlank())
+            assertEquals(first.luckyItem, second.luckyItem)
+            assertEquals(first.luckyPlace, second.luckyPlace)
+        }
+    }
 }

@@ -296,4 +296,206 @@ internal object TarotCombinationEngine {
             }
         }
     }
+
+    data class LuckyTalisman(
+        val number: String,
+        val numberNote: String,
+        val item: String,
+        val itemNote: String,
+        val place: String,
+        val time: String,
+    )
+
+    fun buildLuckyTalisman(
+        past: DrawnCard,
+        present: DrawnCard,
+        future: DrawnCard,
+        intention: ReadingIntention,
+        dominantElement: TarotElement,
+        balance: ElementalBalance,
+    ): LuckyTalisman {
+        val ranks = listOf(past.card.numericRank(), present.card.numericRank(), future.card.numericRank())
+        val repeatedRank = ranks.groupingBy { it }.eachCount().entries
+            .firstOrNull { it.value >= 2 && it.key > 0 }
+            ?.key
+
+        val reducedSum = run {
+            var s = ranks.sum().coerceAtLeast(1)
+            while (s > 9 && s != 11 && s != 22) {
+                var next = 0
+                var tmp = s
+                while (tmp > 0) {
+                    next += tmp % 10
+                    tmp /= 10
+                }
+                s = next
+            }
+            s
+        }
+
+        val luckyNum = repeatedRank ?: reducedSum
+        val numberNote = if (repeatedRank != null) {
+            "두 카드에 겹쳐 나타난 공명의 수"
+        } else {
+            when (luckyNum) {
+                1 -> "새 출발과 주도권을 여는 수"
+                2 -> "조화와 인연을 이어 주는 수"
+                3 -> "확장과 즐거운 표현의 수"
+                4 -> "안정과 기반을 다지는 수"
+                5 -> "변화와 돌파구를 여는 수"
+                6 -> "애정과 균형을 부르는 수"
+                7 -> "통찰과 집중력이 모이는 수"
+                8 -> "실속과 결실이 모이는 수"
+                9 -> "정리와 완성으로 이끄는 수"
+                11 -> "직관과 영감이 깨어나는 마스터 수"
+                22 -> "큰 구상을 현실로 세우는 마스터 수"
+                else -> "세 카드의 수비학 합이 모이는 수"
+            }
+        }
+
+        val weakestElement = listOf(
+            TarotElement.FIRE to balance.fire,
+            TarotElement.WATER to balance.water,
+            TarotElement.AIR to balance.air,
+            TarotElement.EARTH to balance.earth,
+        ).minByOrNull { it.second }?.first ?: dominantElement
+
+        // Deterministic seed from the 3 drawn cards + intention so archive reconstruction stays identical
+        val seed = (past.card.id.hashCode() * 31 + present.card.id.hashCode() * 17 + future.card.id.hashCode() + intention.ordinal * 7)
+            .let { if (it < 0) -it else it }
+
+        val itemsPool = when (intention) {
+            ReadingIntention.LOVE -> when (dominantElement) {
+                TarotElement.FIRE -> listOf(
+                    "우드·시트러스 향수" to "따뜻한 존재감과 매력 발산",
+                    "골드 포인트 액세서리" to "자신감 있는 첫인상 보완",
+                    "따뜻한 허브티 텀블러" to "조급함을 누그러뜨리는 온기",
+                )
+                TarotElement.WATER -> listOf(
+                    "은빛 반지·이어링" to "감정의 결을 맑게 정돈",
+                    "부드러운 손수건" to "섬세한 배려와 편안한 여운",
+                    "잔잔한 향의 핸드크림" to "가까운 거리에서 남는 호감",
+                )
+                TarotElement.AIR -> listOf(
+                    "짧은 손편지·메모 카드" to "오해를 푸는 솔직한 한 마디",
+                    "가벼운 스카프·머플러" to "긴장된 대화를 부드럽게 전환",
+                    "민트 캔디" to "대화 전 상쾌한 호흡 정돈",
+                )
+                TarotElement.EARTH -> listOf(
+                    "깔끔한 가죽 카드지갑" to "신뢰감과 단정한 태도 강조",
+                    "아날로그 손목시계" to "약속과 타이밍의 안정감",
+                    "도자기 머그컵" to "편안한 일상 속 애정 축적",
+                )
+                TarotElement.AETHER -> listOf(
+                    "초승달·별 모티프 소품" to "직관과 인연의 흐름 공명",
+                    "은은한 무드등" to "밤 시간 마음의 안정 회복",
+                )
+            }
+            ReadingIntention.WORK -> when (dominantElement) {
+                TarotElement.FIRE -> listOf(
+                    "필기감 좋은 메탈 펜" to "빠른 결단과 실행력 강화",
+                    "붉은·코랄 포인트 소품" to "발표·협상 자리의 추진력",
+                    "따뜻한 블랙커피·차" to "집중력과 돌파 에너지 보충",
+                )
+                TarotElement.WATER -> listOf(
+                    "투명 유리 물병" to "감정 소모를 씻어 내는 맑음",
+                    "노이즈 캔슬링 이어폰" to "몰입과 내면의 직관 보호",
+                    "아쿠아·민트 톤 파우치" to "대인 협업 속 유연한 소통",
+                )
+                TarotElement.AIR -> listOf(
+                    "작은 포켓 메모장" to "아이디어와 핵심 조건 정리",
+                    "깨끗이 닦은 안경·렌즈" to "객관적 시야와 판단력 확보",
+                    "인덱스 플래그·포스트잇" to "우선순위 3가지 시각화",
+                )
+                TarotElement.EARTH -> listOf(
+                    "단정한 노트북 파우치" to "기반 정리와 프로페셔널함",
+                    "아날로그 손목시계" to "마감 관리와 신뢰의 상징",
+                    "책상 위 작은 화분" to "꾸준한 성취와 지구력 보완",
+                )
+                TarotElement.AETHER -> listOf(
+                    "새 플래너·노트" to "큰 방향을 다시 그리는 기준점",
+                    "천연 원석 키링" to "흔들리지 않는 중심 유지",
+                )
+            }
+            ReadingIntention.WEALTH -> when (dominantElement) {
+                TarotElement.FIRE -> listOf(
+                    "골드·황동 키링" to "기회를 끌어당기는 활력",
+                    "따뜻한 톤의 카드홀더" to "능동적인 수입 흐름 활성화",
+                    "명함·목표 메모 카드" to "구체적 수익 목표 각인",
+                )
+                TarotElement.WATER -> listOf(
+                    "유리컵에 담은 맑은 물" to "감정적 충동 소비 진정",
+                    "네이비·민트 소품" to "차분한 판단과 누수 차단",
+                    "영수증 정리 파우치" to "흘러나가는 소액 지출 파악",
+                )
+                TarotElement.AIR -> listOf(
+                    "가계부·예산 메모장" to "숫자와 조건의 투명한 점검",
+                    "얇은 클립·파일" to "계약서·정산 내역 깔끔 정리",
+                    "볼펜 한 자루" to "결제 전 하루 숙고 체크",
+                )
+                TarotElement.EARTH -> listOf(
+                    "깔끔히 비운 가죽 지갑" to "재물 기운이 머무는 단정한 그릇",
+                    "동전·저축용 작은 파우치" to "작은 실익을 모으는 습관",
+                    "도자기 소품·트레이" to "자산 안정과 현금 방어선",
+                )
+                TarotElement.AETHER -> listOf(
+                    "금빛 북마크" to "장기 재정 원칙 상기",
+                    "작은 천연석 팔찌" to "욕심과 불안의 균형 유지",
+                )
+            }
+            ReadingIntention.GENERAL -> when (weakestElement) {
+                TarotElement.FIRE -> listOf(
+                    "따뜻한 아로마 캔들" to "부족한 활력과 불씨 보충",
+                    "코랄·골드 포인트 소품" to "하루의 추진력 끌어올리기",
+                    "가벼운 운동화" to "막힌 기운을 푸는 짧은 걸음",
+                )
+                TarotElement.WATER -> listOf(
+                    "투명 물병·텀블러" to "마른 감정에 촉촉한 여유 공급",
+                    "잔잔한 플레이리스트" to "마음의 긴장을 푸는 휴식",
+                    "민트·블루 손수건" to "감정 순환과 정서적 환기",
+                )
+                TarotElement.AIR -> listOf(
+                    "작은 다이어리·노트" to "복잡한 머릿속 3줄 정리",
+                    "책 한 권" to "새로운 시선과 영감 환기",
+                    "상쾌한 페퍼민트 티" to "흐린 판단을 맑게 정돈",
+                )
+                TarotElement.EARTH -> listOf(
+                    "도자기 머그컵" to "들뜬 마음을 현실로 안착",
+                    "책상 위 작은 식물" to "차분한 일상 루틴 회복",
+                    "단정한 손목시계" to "하루의 리듬과 중심 잡기",
+                )
+                TarotElement.AETHER -> listOf(
+                    "은은한 무드등" to "하루 끝 고요한 내면 정돈",
+                    "달 모티프 키링" to "직관과 흐름에 대한 신뢰",
+                )
+            }
+        }
+        val (item, itemNote) = itemsPool[seed % itemsPool.size]
+
+        val placesPool = when (dominantElement) {
+            TarotElement.FIRE -> listOf("햇볕 드는 창가 카페", "탁 트인 루프탑·전망 산책로", "활기 있는 거리 산책")
+            TarotElement.WATER -> listOf("강가·호수·물가 산책로", "조용한 음악이 흐르는 카페", "따뜻한 욕실·샤워 공간")
+            TarotElement.AIR -> listOf("조용한 서점·도서관", "바람 통하는 공원 벤치", "창문을 연 책상 앞")
+            TarotElement.EARTH -> listOf("깔끔히 정리된 내 방 책상", "나무가 많은 공원·식물원", "단골 밥집·따뜻한 식탁")
+            TarotElement.AETHER -> listOf("별빛 보이는 밤 산책로", "조명을 낮춘 나만의 방", "한적한 전시·갤러리")
+        }
+        val place = placesPool[(seed / 3) % placesPool.size]
+
+        val time = when (dominantElement) {
+            TarotElement.FIRE -> "오전 10시 ~ 오후 2시"
+            TarotElement.WATER -> "해 질 녘 6시 ~ 밤 9시"
+            TarotElement.AIR -> "이른 오전 8시 ~ 11시"
+            TarotElement.EARTH -> "오후 2시 ~ 5시"
+            TarotElement.AETHER -> "밤 10시 이후 고요한 시간"
+        }
+
+        return LuckyTalisman(
+            number = luckyNum.toString(),
+            numberNote = numberNote,
+            item = item,
+            itemNote = itemNote,
+            place = place,
+            time = time,
+        )
+    }
 }

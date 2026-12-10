@@ -7,9 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -352,6 +355,115 @@ internal fun ReadingSynthesisAndGuidanceCard(
                         color = MoonColors.MoonSilver,
                     )
                 }
+            }
+
+            if (result.luckyNumber.isNotBlank() && result.luckyItem.isNotBlank()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "✦ 오늘의 기운을 돕는 행운 요소",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MoonColors.CrescentGold,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LuckyTalismanTile(
+                            label = "행운의 숫자",
+                            value = result.luckyNumber,
+                            note = result.luckyNumberNote,
+                            accentColor = MoonColors.CrescentGold,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        LuckyTalismanTile(
+                            label = "행운의 아이템",
+                            value = result.luckyItem,
+                            note = result.luckyItemNote,
+                            accentColor = MoonColors.SeafoamMint,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LuckyTalismanTile(
+                            label = "행운의 장소",
+                            value = result.luckyPlace,
+                            note = "",
+                            accentColor = MoonColors.PearlLavender,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        LuckyTalismanTile(
+                            label = "행운의 시간",
+                            value = result.luckyTime,
+                            note = "",
+                            accentColor = MoonColors.CoralWarm,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuckyTalismanTile(
+    label: String,
+    value: String,
+    note: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x660A0E22),
+        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.34f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accentColor,
+            )
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
+                color = MoonColors.MoonCream,
+            )
+            if (note.isNotBlank()) {
+                Text(
+                    text = note,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = MoonColors.MoonSilver.copy(alpha = 0.82f),
+                )
             }
         }
     }
