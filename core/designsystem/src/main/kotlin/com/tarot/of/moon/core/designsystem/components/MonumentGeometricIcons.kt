@@ -350,25 +350,50 @@ fun SettingsResetArrowIcon(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val strokePx = 1.8.dp.toPx()
-        val inset = w * 0.22f
+        val cx = w * 0.5f
+        val cy = h * 0.52f
+        val radius = w * 0.30f
+        val strokePx = 1.65.dp.toPx()
+
+        // Clockwise circular arc ending cleanly at upper-right (-45° / 315°)
+        val startAngleDeg = 20f
+        val sweepAngleDeg = 295f
+        val endAngleRad = (startAngleDeg + sweepAngleDeg) * (PI / 180.0)
+
         drawArc(
             color = tint,
-            startAngle = -55f,
-            sweepAngle = 285f,
+            startAngle = startAngleDeg,
+            sweepAngle = sweepAngleDeg,
             useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = Size(w - inset * 2f, h - inset * 2f),
+            topLeft = Offset(cx - radius, cy - radius),
+            size = Size(radius * 2f, radius * 2f),
             style = Stroke(width = strokePx, cap = StrokeCap.Round),
         )
-        // Arrow head near top-right gap
-        val tip = Offset(w * 0.69f, h * 0.30f)
+
+        // Arrowhead anchored directly at the arc endpoint, aligned with the clockwise approach
+        val tip = Offset(
+            x = cx + (radius * cos(endAngleRad)).toFloat(),
+            y = cy + (radius * sin(endAngleRad)).toFloat(),
+        )
+        val headLen = w * 0.145f
+        val upperWingRad = -95.0 * (PI / 180.0)
+        val innerWingRad = -185.0 * (PI / 180.0)
         val head = Path().apply {
-            moveTo(tip.x - w * 0.15f, tip.y - h * 0.03f)
+            moveTo(
+                tip.x + (headLen * cos(upperWingRad)).toFloat(),
+                tip.y + (headLen * sin(upperWingRad)).toFloat(),
+            )
             lineTo(tip.x, tip.y)
-            lineTo(tip.x - w * 0.01f, tip.y + h * 0.15f)
+            lineTo(
+                tip.x + (headLen * cos(innerWingRad)).toFloat(),
+                tip.y + (headLen * sin(innerWingRad)).toFloat(),
+            )
         }
-        drawPath(head, color = tint, style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(
+            path = head,
+            color = tint,
+            style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
     }
 }
 
