@@ -429,6 +429,9 @@ fun MonumentValleyWorld(
             if (phase == WorldPhase.SETTINGS && star.nx in 0.30f..0.70f && star.ny in 0.22f..0.84f) {
                 continue
             }
+            if (phase == WorldPhase.SANCTUARY && star.nx in 0.18f..0.82f && star.ny >= 0.71f) {
+                continue
+            }
             val sx = star.nx * w + px * 6f
             val sy = star.ny * h + py * 6f
             val rawTwinkle = 0.35f + 0.65f * ((sin(continuousRad(tSec, star.speed.toDouble(), star.phase)) + 1f) * 0.5f)
