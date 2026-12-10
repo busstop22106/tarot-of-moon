@@ -37,7 +37,7 @@ data class MoonPerformanceProfile(
         val Standard = MoonPerformanceProfile(
             tier = MoonPerformanceTier.STANDARD,
             targetBackgroundFps = 60,
-            readingPhaseBackgroundFps = 20,
+            readingPhaseBackgroundFps = 60,
             starCount = 44,
             sakuraCount = 28,
             auroraRibbons = 3,

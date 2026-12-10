@@ -20,6 +20,7 @@ class MoonPerformanceProfileTest {
         )
         assertEquals(MoonPerformanceTier.STANDARD, profile.tier)
         assertEquals(60, profile.targetBackgroundFps)
+        assertEquals(60, profile.readingPhaseBackgroundFps)
         assertTrue(profile.enableCardLevitation)
     }
 
