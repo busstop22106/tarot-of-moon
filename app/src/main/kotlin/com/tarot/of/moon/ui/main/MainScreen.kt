@@ -130,7 +130,7 @@ fun MoonTarotRoot(
             modifier = Modifier
                 .fillMaxSize()
             .then(
-                if (uiState.route != MoonRoute.SANCTUARY) {
+                if (uiState.route != MoonRoute.SANCTUARY && uiState.route != MoonRoute.PRIVACY_POLICY) {
                     Modifier.pointerInput(Unit) {
                         detectDragGestures(
                             onDragEnd = { rawParallax = Offset.Zero },

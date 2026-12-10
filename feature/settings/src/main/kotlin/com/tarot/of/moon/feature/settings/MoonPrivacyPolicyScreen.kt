@@ -1,6 +1,10 @@
 package com.tarot.of.moon.feature.settings
 
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -123,7 +127,23 @@ fun MoonPrivacyPolicyScreen(
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
+                            @SuppressLint("ClickableViewAccessibility")
                             WebView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                                isVerticalScrollBarEnabled = true
+                                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                                setOnTouchListener { v, event ->
+                                    when (event.actionMasked) {
+                                        MotionEvent.ACTION_DOWN,
+                                        MotionEvent.ACTION_MOVE, -> v.parent?.requestDisallowInterceptTouchEvent(true)
+                                        MotionEvent.ACTION_UP,
+                                        MotionEvent.ACTION_CANCEL, -> v.parent?.requestDisallowInterceptTouchEvent(false)
+                                    }
+                                    false
+                                }
                                 setBackgroundColor(pageBackgroundColor.toArgb())
                                 settings.apply {
                                     javaScriptEnabled = false
