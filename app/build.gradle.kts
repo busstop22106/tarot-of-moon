@@ -105,6 +105,11 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  constraints {
+    implementation(libs.androidx.fragment) {
+      because("Upgrade outdated transitive androidx.fragment:1.1.0 from Play Services for Google Play compliance")
+    }
+  }
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

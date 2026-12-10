@@ -24,5 +24,10 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.google.play.billing.ktx)
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("Upgrade outdated transitive androidx.fragment:1.1.0 from Play Services")
+        }
+    }
     testImplementation(libs.junit)
 }
