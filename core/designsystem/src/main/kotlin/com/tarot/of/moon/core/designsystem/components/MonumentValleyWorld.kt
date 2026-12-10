@@ -426,6 +426,9 @@ fun MonumentValleyWorld(
 
         // 2. Starfield & Constellation Threads (twinkling softly only in Starlight; steady in Eclipse/Sakura/Aurora)
         for (star in activeStars) {
+            if (phase == WorldPhase.SETTINGS && star.nx in 0.30f..0.70f && star.ny in 0.22f..0.84f) {
+                continue
+            }
             val sx = star.nx * w + px * 6f
             val sy = star.ny * h + py * 6f
             val rawTwinkle = 0.35f + 0.65f * ((sin(continuousRad(tSec, star.speed.toDouble(), star.phase)) + 1f) * 0.5f)
