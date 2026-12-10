@@ -319,7 +319,7 @@ fun SanctuaryScreen(
             chapterThemes[upperIdx].moonColor,
             boundedPos - lowerIdx,
         )
-        val topMoonColor = lerp(chapterMoonColor, moonTheme.moonCoreHighlight, 0.30f)
+        val topMoonColor = lerp(chapterMoonColor, moonTheme.moonCoreHighlight, 0.15f)
 
         // 1. Floating Regular-Hexagonal Night-Sky Portals over the live MonumentValleyWorld sky
         for (clampedIdx in intentions.indices) {
