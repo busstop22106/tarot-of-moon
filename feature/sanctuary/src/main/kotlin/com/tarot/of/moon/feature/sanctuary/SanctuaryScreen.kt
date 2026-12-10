@@ -2,6 +2,7 @@ package com.tarot.of.moon.feature.sanctuary
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -618,28 +620,39 @@ fun SanctuaryScreen(
 
             Spacer(modifier = Modifier.weight(0.44f))
 
-            AnimatedContent(
-                targetState = footerMode,
-                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
-                label = "sanctuaryFooterMode",
-            ) { mode ->
-                when (mode) {
-                    SanctuaryFooterMode.LUNAR_ORBIT -> LunarAstrolabeOrbitWidget(
-                        chamberPosition = chamberPos.value,
-                        swayDeg = travelerSway,
-                        starClockProvider = { starClockState.value },
-                        breatheProvider = { breatheState.value },
-                        moonPhase = dailyDraw.moonPhase,
-                        displayDate = dailyDraw.displayDate,
-                        activeAccent = chapterThemes[activeNearestIdx].accentGlow,
-                        onCenterClick = { showDailyDialog = true },
-                    )
-                    SanctuaryFooterMode.DAILY_CARD -> DailyMoonCardBar(
-                        dailyDraw = dailyDraw,
-                        activeAccent = chapterThemes[activeNearestIdx].accentGlow,
-                        breatheProvider = { breatheState.value },
-                        onClick = { showDailyDialog = true },
-                    )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 128.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = footerMode,
+                    transitionSpec = {
+                        (fadeIn(tween(260)) togetherWith fadeOut(tween(180)))
+                            .using(SizeTransform(clip = false))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "sanctuaryFooterMode",
+                ) { mode ->
+                    when (mode) {
+                        SanctuaryFooterMode.LUNAR_ORBIT -> LunarAstrolabeOrbitWidget(
+                            chamberPosition = chamberPos.value,
+                            swayDeg = travelerSway,
+                            starClockProvider = { starClockState.value },
+                            breatheProvider = { breatheState.value },
+                            moonPhase = dailyDraw.moonPhase,
+                            displayDate = dailyDraw.displayDate,
+                            activeAccent = chapterThemes[activeNearestIdx].accentGlow,
+                            onCenterClick = { showDailyDialog = true },
+                        )
+                        SanctuaryFooterMode.DAILY_CARD -> DailyMoonCardBar(
+                            dailyDraw = dailyDraw,
+                            activeAccent = chapterThemes[activeNearestIdx].accentGlow,
+                            breatheProvider = { breatheState.value },
+                            onClick = { showDailyDialog = true },
+                        )
+                    }
                 }
             }
 

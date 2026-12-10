@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -310,20 +311,23 @@ fun LunarAstrolabeOrbitWidget(
                 val rx = 104.dp.toPx()
                 val ry = 36.dp.toPx()
 
-                // Ambient glow beneath lunar center
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            activeAccent.copy(alpha = 0.24f + breathe * 0.10f),
-                            MoonColors.CrescentGold.copy(alpha = 0.08f),
-                            Color.Transparent,
+                // Elliptical ambient glow fitted strictly within the 104.dp bounds so fade transitions never clip
+                val glowRadiusY = (size.height * 0.48f).coerceAtMost(50.dp.toPx())
+                scale(scaleX = 1.56f, scaleY = 1.0f, pivot = Offset(cx, cy)) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                activeAccent.copy(alpha = 0.24f + breathe * 0.10f),
+                                MoonColors.CrescentGold.copy(alpha = 0.08f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(cx, cy),
+                            radius = glowRadiusY,
                         ),
+                        radius = glowRadiusY,
                         center = Offset(cx, cy),
-                        radius = 78.dp.toPx(),
-                    ),
-                    radius = 78.dp.toPx(),
-                    center = Offset(cx, cy),
-                )
+                    )
+                }
 
                 // Outer tilted astrolabe ellipse
                 drawOval(
