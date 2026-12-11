@@ -309,7 +309,7 @@ fun CardDrawScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         AnimatedContent(
             targetState = promptText,
@@ -325,7 +325,7 @@ fun CardDrawScreen(
             )
         }
 
-        Spacer(modifier = Modifier.weight(0.26f))
+        Spacer(modifier = Modifier.weight(0.18f))
 
         // Continuous Orbital Shuffle -> Center Gather -> 78-Card Curved 3D Lunar Fan
         val fan = fanProgress.value
@@ -339,8 +339,8 @@ fun CardDrawScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(310.dp),
-            contentAlignment = Alignment.Center,
+                .height(364.dp),
+            contentAlignment = Alignment.BottomCenter,
         ) {
             val cardWidth = 104.dp
             val overlapSpacing = (-48).dp
@@ -352,10 +352,14 @@ fun CardDrawScreen(
                 userScrollEnabled = !isShuffling && fan > 0.65f,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = deckHandoffAlpha },
-                contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 26.dp),
+                    .graphicsLayer {
+                        alpha = deckHandoffAlpha
+                        clip = false
+                    },
+                // Generous top headroom inside LazyRow ensures upward-lifted cards never clip at the top edge
+                contentPadding = PaddingValues(start = horizontalPad, end = horizontalPad, top = 110.dp, bottom = 44.dp),
                 horizontalArrangement = Arrangement.spacedBy(overlapSpacing),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
             ) {
                 itemsIndexed(
                     items = deck,
@@ -544,7 +548,10 @@ fun CardDrawScreen(
             if (isShuffling || shuffleT < 1f) {
                 LunarOrbitalShuffleOverlay(
                     progress = shuffleT,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(254.dp)
+                        .align(Alignment.BottomCenter),
                 )
             }
         }
