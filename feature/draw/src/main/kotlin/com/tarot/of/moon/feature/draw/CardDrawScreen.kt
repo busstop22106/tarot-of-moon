@@ -17,8 +17,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +55,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -74,6 +81,7 @@ import com.tarot.of.moon.core.domain.SpreadPosition
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.abs
+import kotlin.math.hypot
 
 @Composable
 fun CardDrawScreen(
@@ -379,16 +387,34 @@ fun CardDrawScreen(
                         label = "pickedLift",
                     )
 
+                    val canPick = !isShuffling && fan > 0.65f && !isAlreadyPicked && selectedCards.size < 3
+                    val currentCanPick by rememberUpdatedState(canPick)
+                    val currentSelectedCount by rememberUpdatedState(selectedCards.size)
+                    val currentOnPickCard by rememberUpdatedState(onPickCard)
+                    val currentEntry by rememberUpdatedState(entry)
+
+                    var isLifting by remember(entry.card.id) { mutableStateOf(false) }
+                    var rawDragLiftPx by remember(entry.card.id) { mutableFloatStateOf(0f) }
+                    val settledDragLiftPx by animateFloatAsState(
+                        targetValue = if (isLifting) rawDragLiftPx else 0f,
+                        animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium),
+                        label = "dragLiftReturn",
+                    )
+                    val activeDragLiftPx = if (isLifting) rawDragLiftPx else settledDragLiftPx
+                    val liftThresholdPx = with(density) { 42.dp.toPx() }
+                    val maxLiftPx = with(density) { 82.dp.toPx() }
+                    val liftFraction = (-activeDragLiftPx / liftThresholdPx).coerceIn(0f, 1.25f)
+
                     Box(
                         modifier = Modifier
                             .width(cardWidth)
                             .aspectRatio(CARD_RATIO)
-                            .zIndex(10f - absDist)
+                            .zIndex(if (isLifting || activeDragLiftPx < -4f) 30f else 10f - absDist)
                             .graphicsLayer {
                                 val curveY = (centerDistance * centerDistance) * 16.dp.toPx()
                                 translationX = -rawDeltaPx * (1f - fan)
                                 translationY = curveY * fan + liftY
-                                rotationZ = (centerDistance * 7.5f) * fan
+                                rotationZ = (centerDistance * 7.5f) * fan * (1f - liftFraction.coerceIn(0f, 1f))
                                 val targetScale = (1.10f - absDist * 0.08f).coerceIn(0.84f, 1.12f)
                                 val s = 1.10f + (targetScale - 1.10f) * fan
                                 scaleX = s
@@ -397,20 +423,120 @@ fun CardDrawScreen(
                                 val outerFade = if (absDist > 1.5f) (fan * 3.2f).coerceIn(0f, 1f) else 1f
                                 alpha = (1f + (targetAlpha - 1f) * fan) * outerFade
                             }
-                            .clickable(
-                                enabled = !isShuffling && fan > 0.65f && !isAlreadyPicked && selectedCards.size < 3,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                moonAudio.playCardPick(selectedCards.size)
-                                onPickCard(entry)
+                            .pointerInput(entry.card.id) {
+                                awaitEachGesture {
+                                    // requireUnconsumed = false catches taps immediately even while LazyRow stops a fling
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    if (!currentCanPick) return@awaitEachGesture
+
+                                    val slop = viewConfiguration.touchSlop
+                                    val downScrollIndex = listState.firstVisibleItemIndex
+                                    val downScrollOffset = listState.firstVisibleItemScrollOffset
+                                    var prevPos = down.position
+                                    var totalDx = 0f
+                                    var totalDy = 0f
+                                    var maxTravel = 0f
+                                    var lastDy = 0f
+                                    var lifting = false
+                                    var horizontalScroll = false
+                                    var crossedThreshold = false
+
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                            ?: break
+
+                                        val stepDx = change.position.x - prevPos.x
+                                        val stepDy = change.position.y - prevPos.y
+                                        prevPos = change.position
+                                        totalDx += stepDx
+                                        totalDy += stepDy
+                                        lastDy = stepDy
+                                        val travel = hypot(totalDx.toDouble(), totalDy.toDouble()).toFloat()
+                                        if (travel > maxTravel) maxTravel = travel
+
+                                        val scrolledDeltaPx = if (listState.firstVisibleItemIndex == downScrollIndex) {
+                                            abs(listState.firstVisibleItemScrollOffset - downScrollOffset).toFloat()
+                                        } else {
+                                            Float.MAX_VALUE
+                                        }
+                                        if (!lifting && scrolledDeltaPx > slop * 1.6f) {
+                                            horizontalScroll = true
+                                        }
+
+                                        if (change.changedToUpIgnoreConsumed() || !change.pressed) {
+                                            val liftedEnough = lifting && (
+                                                rawDragLiftPx <= -liftThresholdPx ||
+                                                    (rawDragLiftPx <= -liftThresholdPx * 0.52f && lastDy < -10f)
+                                                )
+                                            val cleanTap = !lifting && !horizontalScroll && maxTravel <= slop * 1.15f
+
+                                            if ((liftedEnough || cleanTap) && currentCanPick) {
+                                                change.consume()
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                moonAudio.playCardPick(currentSelectedCount)
+                                                currentOnPickCard(currentEntry)
+                                            }
+                                            isLifting = false
+                                            rawDragLiftPx = 0f
+                                            break
+                                        }
+
+                                        if (!lifting && !horizontalScroll) {
+                                            if (totalDy < -slop * 0.65f && abs(totalDy) > abs(totalDx) * 1.1f) {
+                                                lifting = true
+                                                isLifting = true
+                                            } else if (abs(totalDx) > slop * 0.9f && abs(totalDx) >= abs(totalDy)) {
+                                                horizontalScroll = true
+                                            }
+                                        }
+
+                                        if (lifting) {
+                                            change.consume()
+                                            val clampedLift = totalDy.coerceIn(-maxLiftPx, 10f)
+                                            rawDragLiftPx = clampedLift
+                                            if (!crossedThreshold && clampedLift <= -liftThresholdPx) {
+                                                crossedThreshold = true
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            } else if (crossedThreshold && clampedLift > -liftThresholdPx * 0.85f) {
+                                                crossedThreshold = false
+                                            }
+                                        }
+                                    }
+                                }
                             },
                     ) {
-                        CardBackImage(
-                            modifier = Modifier.fillMaxSize(),
-                            sampleSize = 2,
-                        )
+                        val liftScale = 1f + 0.08f * liftFraction.coerceIn(0f, 1f)
+                        val highlightAlpha = when {
+                            liftFraction >= 1f -> 0.92f
+                            liftFraction > 0.12f -> 0.35f + 0.45f * liftFraction
+                            else -> 0f
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    translationY = activeDragLiftPx
+                                    scaleX = liftScale
+                                    scaleY = liftScale
+                                }
+                                .then(
+                                    if (highlightAlpha > 0f) {
+                                        Modifier.border(
+                                            width = if (liftFraction >= 1f) 1.8.dp else 1.2.dp,
+                                            color = theme.uiAccentPrimary.copy(alpha = highlightAlpha),
+                                            shape = RoundedCornerShape(10.dp),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
+                            CardBackImage(
+                                modifier = Modifier.fillMaxSize(),
+                                sampleSize = 2,
+                            )
+                        }
                     }
                 }
             }
@@ -425,7 +551,7 @@ fun CardDrawScreen(
 
         val hintAlpha = if (isShuffling) 0f else ((fan - 0.45f) / 0.55f).coerceIn(0f, 1f)
         Text(
-            text = "좌우로 밀어 끌리는 카드를 터치하세요",
+            text = "좌우로 밀어 끌리는 카드를 터치하거나 위로 올려 뽑으세요",
             fontSize = 11.sp,
             letterSpacing = 1.sp,
             color = theme.uiTextSilver.copy(alpha = 0.68f * hintAlpha),
