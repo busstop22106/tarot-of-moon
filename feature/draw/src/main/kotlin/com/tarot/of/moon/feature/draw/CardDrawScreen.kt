@@ -2,8 +2,10 @@ package com.tarot.of.moon.feature.draw
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -12,7 +14,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -44,6 +45,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,12 +55,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,8 +89,23 @@ import com.tarot.of.moon.core.domain.ReadingIntention
 import com.tarot.of.moon.core.domain.SpreadPosition
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.sin
+
+private data class FlyingCardFlight(
+    val id: Long,
+    val cardId: String,
+    val slotIndex: Int,
+    val startCenter: Offset,
+    val startWidthPx: Float,
+    val startHeightPx: Float,
+    val startRotationDeg: Float,
+    val endCenter: Offset,
+    val endWidthPx: Float,
+    val endHeightPx: Float,
+)
 
 @Composable
 fun CardDrawScreen(
@@ -107,9 +131,14 @@ fun CardDrawScreen(
 
     val shuffleAnim = remember { Animatable(0f) }
     val fanProgress = remember { Animatable(0f) }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val slotRects = remember { mutableStateMapOf<Int, Rect>() }
+    val activeFlights = remember { mutableStateListOf<FlyingCardFlight>() }
+    var nextFlightId by remember { mutableStateOf(1L) }
 
     // Pre-position the 78-card ribbon at center and drive the continuous orbital-gather animation
     LaunchedEffect(shuffleId, deck.size) {
+        activeFlights.clear()
         if (deck.isNotEmpty()) {
             listState.scrollToItem(deck.size / 2)
         }
@@ -166,14 +195,22 @@ fun CardDrawScreen(
     }
 
     val promptText = intention.drawPrompt(selectedCards.size)
+    val inFlightSlots = activeFlights.map { it.slotIndex }.toSet()
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .onGloballyPositioned { coords ->
+                rootOrigin = coords.positionInRoot()
+            },
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Minimal top controls
         Row(
             modifier = Modifier
@@ -235,9 +272,15 @@ fun CardDrawScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(CARD_RATIO)
+                            .onGloballyPositioned { coords ->
+                                val bounds = coords.boundsInRoot()
+                                if (bounds.width > 0f && bounds.height > 0f) {
+                                    slotRects[idx] = bounds
+                                }
+                            }
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (picked != null) Color.Transparent
+                                if (picked != null && idx !in inFlightSlots) Color.Transparent
                                 else theme.cardBackFallbackBg.copy(alpha = if (isNext) 0.70f else 0.42f),
                             )
                             .border(
@@ -251,12 +294,10 @@ fun CardDrawScreen(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val showSlotCard = picked != null && idx !in inFlightSlots
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = picked != null,
-                            enter = fadeIn(tween(240)) + scaleIn(
-                                initialScale = 0.7f,
-                                animationSpec = spring(dampingRatio = 0.72f),
-                            ),
+                            visible = showSlotCard,
+                            enter = EnterTransition.None,
                             exit = fadeOut(),
                         ) {
                             if (picked != null) {
@@ -286,7 +327,7 @@ fun CardDrawScreen(
                                 )
                             }
                         }
-                        if (picked == null) {
+                        if (!showSlotCard) {
                             Text(
                                 text = when (idx) {
                                     0 -> "I"
@@ -399,6 +440,7 @@ fun CardDrawScreen(
 
                     var isLifting by remember(entry.card.id) { mutableStateOf(false) }
                     var rawDragLiftPx by remember(entry.card.id) { mutableFloatStateOf(0f) }
+                    var innerCardCoords by remember(entry.card.id) { mutableStateOf<LayoutCoordinates?>(null) }
                     val settledDragLiftPx by animateFloatAsState(
                         targetValue = if (isLifting) rawDragLiftPx else 0f,
                         animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMedium),
@@ -412,6 +454,14 @@ fun CardDrawScreen(
                     val outerFade = if (absDist > 1.5f) (fan * 3.2f).coerceIn(0f, 1f) else 1f
                     val baseCardAlpha = (1f + (targetAlpha - 1f) * fan) * outerFade
                     val liftedCardAlpha = baseCardAlpha + (1f - baseCardAlpha) * liftFraction.coerceIn(0f, 1f)
+                    val targetScale = (1.10f - absDist * 0.08f).coerceIn(0.84f, 1.12f)
+                    val fanScale = 1.10f + (targetScale - 1.10f) * fan
+                    val cardRotationDeg = (centerDistance * 7.5f) * fan * (1f - liftFraction.coerceIn(0f, 1f))
+                    val liftScale = 1f + 0.08f * liftFraction.coerceIn(0f, 1f)
+                    val currentFanScale by rememberUpdatedState(fanScale)
+                    val currentLiftScale by rememberUpdatedState(liftScale)
+                    val currentRotationDeg by rememberUpdatedState(cardRotationDeg)
+                    val currentRootOrigin by rememberUpdatedState(rootOrigin)
 
                     Box(
                         modifier = Modifier
@@ -422,11 +472,9 @@ fun CardDrawScreen(
                                 val curveY = (centerDistance * centerDistance) * 16.dp.toPx()
                                 translationX = -rawDeltaPx * (1f - fan)
                                 translationY = curveY * fan + liftY
-                                rotationZ = (centerDistance * 7.5f) * fan * (1f - liftFraction.coerceIn(0f, 1f))
-                                val targetScale = (1.10f - absDist * 0.08f).coerceIn(0.84f, 1.12f)
-                                val s = 1.10f + (targetScale - 1.10f) * fan
-                                scaleX = s
-                                scaleY = s
+                                rotationZ = cardRotationDeg
+                                scaleX = fanScale
+                                scaleY = fanScale
                                 // Keep outer alpha strictly 1f so Android never allocates an offscreen layer that clips lifted children
                                 clip = false
                             }
@@ -480,8 +528,31 @@ fun CardDrawScreen(
 
                                             if ((liftedEnough || cleanTap) && currentCanPick) {
                                                 change.consume()
+                                                val targetSlot = currentSelectedCount.coerceIn(0, 2)
+                                                val targetRect = slotRects[targetSlot]
+                                                val coords = innerCardCoords
+                                                if (targetRect != null && coords != null && coords.isAttached) {
+                                                    val centerInRoot = coords.localToRoot(
+                                                        Offset(coords.size.width * 0.5f, coords.size.height * 0.5f),
+                                                    )
+                                                    val combinedScale = currentFanScale * currentLiftScale
+                                                    activeFlights.add(
+                                                        FlyingCardFlight(
+                                                            id = nextFlightId++,
+                                                            cardId = currentEntry.card.id,
+                                                            slotIndex = targetSlot,
+                                                            startCenter = centerInRoot - currentRootOrigin,
+                                                            startWidthPx = coords.size.width * combinedScale,
+                                                            startHeightPx = coords.size.height * combinedScale,
+                                                            startRotationDeg = currentRotationDeg,
+                                                            endCenter = targetRect.center - currentRootOrigin,
+                                                            endWidthPx = targetRect.width,
+                                                            endHeightPx = targetRect.height,
+                                                        ),
+                                                    )
+                                                }
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                moonAudio.playCardPick(currentSelectedCount)
+                                                moonAudio.playCardPick(targetSlot)
                                                 currentOnPickCard(currentEntry)
                                             }
                                             isLifting = false
@@ -513,7 +584,6 @@ fun CardDrawScreen(
                                 }
                             },
                     ) {
-                        val liftScale = 1f + 0.08f * liftFraction.coerceIn(0f, 1f)
                         val highlightAlpha = when {
                             liftFraction >= 1f -> 0.92f
                             liftFraction > 0.12f -> 0.35f + 0.45f * liftFraction
@@ -529,6 +599,7 @@ fun CardDrawScreen(
                                     alpha = liftedCardAlpha
                                     clip = false
                                 }
+                                .onGloballyPositioned { innerCardCoords = it }
                                 .then(
                                     if (highlightAlpha > 0f) {
                                         Modifier.border(
@@ -568,6 +639,76 @@ fun CardDrawScreen(
             letterSpacing = 1.sp,
             color = theme.uiTextSilver.copy(alpha = 0.68f * hintAlpha),
             modifier = Modifier.padding(bottom = 18.dp),
+        )
+        }
+
+        // Seamless card-to-slot flight overlay (card #1 -> slot 1, #2 -> slot 2, #3 -> slot 3)
+        activeFlights.forEach { flight ->
+            androidx.compose.runtime.key(flight.id) {
+                FlyingCardToSlotOverlay(
+                    flight = flight,
+                    onLanded = { activeFlights.remove(flight) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlyingCardToSlotOverlay(
+    flight: FlyingCardFlight,
+    onLanded: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val theme = LocalMoonTheme.current
+    val progress = remember(flight.id) { Animatable(0f) }
+
+    LaunchedEffect(flight.id) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = 380,
+                easing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f),
+            ),
+        )
+        onLanded()
+    }
+
+    val p = progress.value
+    val arcLiftPx = with(density) { -24.dp.toPx() } * sin(p * PI.toFloat())
+    val midSwell = 1f + 0.05f * sin(p * PI.toFloat())
+    val curCenterX = flight.startCenter.x + (flight.endCenter.x - flight.startCenter.x) * p
+    val curCenterY = flight.startCenter.y + (flight.endCenter.y - flight.startCenter.y) * p + arcLiftPx
+    val curW = (flight.startWidthPx + (flight.endWidthPx - flight.startWidthPx) * p) * midSwell
+    val curH = (flight.startHeightPx + (flight.endHeightPx - flight.startHeightPx) * p) * midSwell
+    val curRot = flight.startRotationDeg * (1f - p)
+
+    val cardWidthDp = with(density) { flight.endWidthPx.toDp() }
+    val cardHeightDp = with(density) { flight.endHeightPx.toDp() }
+    val scaleXFactor = if (flight.endWidthPx > 0f) curW / flight.endWidthPx else 1f
+    val scaleYFactor = if (flight.endHeightPx > 0f) curH / flight.endHeightPx else 1f
+
+    Box(
+        modifier = Modifier
+            .width(cardWidthDp)
+            .height(cardHeightDp)
+            .zIndex(50f)
+            .graphicsLayer {
+                translationX = curCenterX - flight.endWidthPx * 0.5f
+                translationY = curCenterY - flight.endHeightPx * 0.5f
+                scaleX = scaleXFactor
+                scaleY = scaleYFactor
+                rotationZ = curRot
+            }
+            .border(
+                width = 1.4.dp,
+                color = theme.uiAccentPrimary.copy(alpha = (1f - p * 0.45f) * 0.85f),
+                shape = RoundedCornerShape(14.dp),
+            ),
+    ) {
+        CardBackImage(
+            modifier = Modifier.fillMaxSize(),
+            sampleSize = 2,
         )
     }
 }

@@ -235,7 +235,7 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         if (nextSelected.size == 3) {
             transitionToRevealJob?.cancel()
             transitionToRevealJob = viewModelScope.launch {
-                delay(520)
+                delay(620)
                 val latest = _uiState.value
                 if (latest.route != MoonRoute.DRAW || latest.selectedEntries.size != 3) return@launch
                 val result = LocalTarotEngine.buildReading(
