@@ -119,15 +119,15 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             2 -> 1.122f
             else -> 1.260f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.74f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.84f, rate = rate)
     }
 
     override fun playPortalZoom() {
-        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.90f, rate = 1.0f)
+        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.84f, rate = 1.0f)
     }
 
     override fun playShuffleWeave() {
-        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.92f, rate = 1.0f)
+        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.84f, rate = 1.0f)
     }
 
     override fun playCardScrollTick() {
@@ -148,11 +148,11 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             1 -> 1.122f
             else -> 1.260f
         }
-        playInternal(MoonSoundId.CARD_PICK, volume = 0.86f, rate = rate)
+        playInternal(MoonSoundId.CARD_PICK, volume = 0.84f, rate = rate)
     }
 
     override fun playCardFlip() {
-        playInternal(MoonSoundId.CARD_FLIP, volume = 0.92f, rate = 1.0f)
+        playInternal(MoonSoundId.CARD_FLIP, volume = 0.84f, rate = 1.0f)
     }
 
     override fun playCardFlipAll(cardCount: Int) {
@@ -163,9 +163,9 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
         }
         scope.launch {
             val panProfiles = arrayOf(
-                floatArrayOf(0.94f, 0.68f, 0.96f),
-                floatArrayOf(0.88f, 0.88f, 1.00f),
-                floatArrayOf(0.68f, 0.94f, 1.06f),
+                floatArrayOf(0.86f, 0.64f, 0.96f),
+                floatArrayOf(0.80f, 0.80f, 1.00f),
+                floatArrayOf(0.64f, 0.86f, 1.06f),
             )
             for (i in 0 until count) {
                 val profile = panProfiles[i.coerceIn(0, panProfiles.lastIndex)]
@@ -187,7 +187,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playSoftTouch() {
-        playInternal(MoonSoundId.SOFT_TOUCH, volume = 0.58f, rate = 1.0f)
+        playInternal(MoonSoundId.SOFT_TOUCH, volume = 0.78f, rate = 1.0f)
     }
 
     private fun playInternal(sound: MoonSoundId, volume: Float, rate: Float) {
