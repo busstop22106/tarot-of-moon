@@ -112,14 +112,14 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playChapterStep(chapterIndex: Int) {
-        // Vivid pentatonic step across the 4 sanctuaries: D5, E5, F#5, A5
+        // Serene, low nocturnal harmonic steps across the 4 sanctuaries
         val rate = when (chapterIndex.coerceIn(0, 3)) {
-            0 -> 1.000f
-            1 -> 1.122f
-            2 -> 1.260f
-            else -> 1.498f
+            0 -> 0.891f
+            1 -> 1.000f
+            2 -> 1.122f
+            else -> 1.260f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.92f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.74f, rate = rate)
     }
 
     override fun playPortalZoom() {
@@ -133,12 +133,12 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     override fun playCardScrollTick() {
         val now = System.nanoTime()
         val prev = lastTickNanos.get()
-        // Smooth 44ms minimum spacing so rapid flings sound like a natural silk card riffle
-        if (now - prev < 44_000_000L) return
+        // Smooth 58ms spacing so scrolling feels like a soft silky card brush without pops
+        if (now - prev < 58_000_000L) return
         if (!lastTickNanos.compareAndSet(prev, now)) return
-        val rates = floatArrayOf(0.95f, 1.00f, 1.05f, 0.98f)
+        val rates = floatArrayOf(0.95f, 1.00f, 1.04f, 0.98f)
         val rate = rates[tickStep.getAndIncrement() and 3]
-        playInternal(MoonSoundId.CARD_SCROLL_TICK, volume = 0.68f, rate = rate)
+        playInternal(MoonSoundId.CARD_SCROLL_TICK, volume = 0.78f, rate = rate)
     }
 
     override fun playCardPick(slotIndex: Int) {
