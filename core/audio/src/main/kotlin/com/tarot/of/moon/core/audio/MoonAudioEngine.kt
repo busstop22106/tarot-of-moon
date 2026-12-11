@@ -112,14 +112,14 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playChapterStep(chapterIndex: Int) {
-        // Serene, low nocturnal harmonic steps across the 4 sanctuaries
+        // Mysterious nocturnal minor-pentatonic Glass Harp steps: C, D, F, G
         val rate = when (chapterIndex.coerceIn(0, 3)) {
             0 -> 0.891f
             1 -> 1.000f
-            2 -> 1.122f
-            else -> 1.260f
+            2 -> 1.189f
+            else -> 1.335f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.96f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.90f, rate = rate)
     }
 
     override fun playPortalZoom() {
