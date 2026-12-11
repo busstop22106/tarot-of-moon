@@ -195,6 +195,7 @@ fun SanctuaryScreen(
     fun snapToChapter(targetIdx: Int) {
         onDismissSwipeHint()
         val clamped = targetIdx.coerceIn(0, intentions.lastIndex)
+        lastHapticChapter = clamped
         onSelectIntention(intentions[clamped])
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         moonAudio.playChapterStep(clamped)

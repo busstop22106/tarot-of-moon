@@ -35,6 +35,7 @@ class MoonSoundSynthTest {
             "sfx_card_flip.flac",
             "sfx_reading_seal.flac",
             "sfx_soft_touch.flac",
+            "sfx_card_tick.flac",
         )
         assertEquals(MoonSoundId.entries.size, expectedFiles.size)
         val resIds = MoonSoundId.entries.map { it.rawResId }.toSet()

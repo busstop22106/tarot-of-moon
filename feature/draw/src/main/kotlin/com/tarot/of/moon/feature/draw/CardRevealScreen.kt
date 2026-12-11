@@ -235,7 +235,8 @@ fun CardRevealScreen(
                     Surface(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            moonAudio.playCardFlip()
+                            val remaining = (cards.size - revealedIndices.size).coerceAtLeast(1)
+                            moonAudio.playCardFlipAll(remaining)
                             onRevealAll()
                         },
                         shape = CircleShape,

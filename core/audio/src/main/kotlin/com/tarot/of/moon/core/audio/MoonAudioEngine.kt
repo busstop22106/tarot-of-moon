@@ -7,16 +7,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 interface MoonAudioController {
     fun playChapterStep(chapterIndex: Int)
     fun playPortalZoom()
     fun playShuffleWeave()
+    fun playCardScrollTick()
     fun playCardPick(slotIndex: Int)
     fun playCardFlip()
+    fun playCardFlipAll(cardCount: Int = 3)
     fun playReadingSeal()
     fun playSoftTouch()
 }
@@ -25,8 +30,10 @@ object NoOpMoonAudioController : MoonAudioController {
     override fun playChapterStep(chapterIndex: Int) = Unit
     override fun playPortalZoom() = Unit
     override fun playShuffleWeave() = Unit
+    override fun playCardScrollTick() = Unit
     override fun playCardPick(slotIndex: Int) = Unit
     override fun playCardFlip() = Unit
+    override fun playCardFlipAll(cardCount: Int) = Unit
     override fun playReadingSeal() = Unit
     override fun playSoftTouch() = Unit
 }
@@ -39,6 +46,8 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sampleIds = ConcurrentHashMap<MoonSoundId, Int>()
     private val readyIds = ConcurrentHashMap<Int, Boolean>()
+    private val lastTickNanos = AtomicLong(0L)
+    private val tickStep = AtomicInteger(0)
 
     @Volatile
     var isEnabled: Boolean = true
@@ -87,22 +96,33 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playChapterStep(chapterIndex: Int) {
-        // Gentle pentatonic step across the 4 sanctuaries: D5, E5, F#5, A5
+        // Vivid pentatonic step across the 4 sanctuaries: D5, E5, F#5, A5
         val rate = when (chapterIndex.coerceIn(0, 3)) {
             0 -> 1.000f
             1 -> 1.122f
             2 -> 1.260f
             else -> 1.498f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.78f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.92f, rate = rate)
     }
 
     override fun playPortalZoom() {
-        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.84f, rate = 1.0f)
+        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.90f, rate = 1.0f)
     }
 
     override fun playShuffleWeave() {
-        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.82f, rate = 1.0f)
+        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.92f, rate = 1.0f)
+    }
+
+    override fun playCardScrollTick() {
+        val now = System.nanoTime()
+        val prev = lastTickNanos.get()
+        // Smooth 44ms minimum spacing so rapid flings sound like a natural silk card riffle
+        if (now - prev < 44_000_000L) return
+        if (!lastTickNanos.compareAndSet(prev, now)) return
+        val rates = floatArrayOf(0.95f, 1.00f, 1.05f, 0.98f)
+        val rate = rates[tickStep.getAndIncrement() and 3]
+        playInternal(MoonSoundId.CARD_SCROLL_TICK, volume = 0.68f, rate = rate)
     }
 
     override fun playCardPick(slotIndex: Int) {
@@ -112,11 +132,38 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             1 -> 1.122f
             else -> 1.260f
         }
-        playInternal(MoonSoundId.CARD_PICK, volume = 0.84f, rate = rate)
+        playInternal(MoonSoundId.CARD_PICK, volume = 0.86f, rate = rate)
     }
 
     override fun playCardFlip() {
-        playInternal(MoonSoundId.CARD_FLIP, volume = 0.86f, rate = 1.0f)
+        playInternal(MoonSoundId.CARD_FLIP, volume = 0.92f, rate = 1.0f)
+    }
+
+    override fun playCardFlipAll(cardCount: Int) {
+        val count = cardCount.coerceIn(1, 3)
+        if (count == 1) {
+            playCardFlip()
+            return
+        }
+        scope.launch {
+            val panProfiles = arrayOf(
+                floatArrayOf(0.94f, 0.68f, 0.96f),
+                floatArrayOf(0.88f, 0.88f, 1.00f),
+                floatArrayOf(0.68f, 0.94f, 1.06f),
+            )
+            for (i in 0 until count) {
+                val profile = panProfiles[i.coerceIn(0, panProfiles.lastIndex)]
+                playInternalStereo(
+                    sound = MoonSoundId.CARD_FLIP,
+                    leftVolume = profile[0],
+                    rightVolume = profile[1],
+                    rate = profile[2],
+                )
+                if (i < count - 1) {
+                    delay(85L)
+                }
+            }
+        }
     }
 
     override fun playReadingSeal() {
@@ -128,13 +175,23 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     private fun playInternal(sound: MoonSoundId, volume: Float, rate: Float) {
+        playInternalStereo(sound, leftVolume = volume, rightVolume = volume, rate = rate)
+    }
+
+    private fun playInternalStereo(
+        sound: MoonSoundId,
+        leftVolume: Float,
+        rightVolume: Float,
+        rate: Float,
+    ) {
         if (!isEnabled) return
         val pool = soundPool ?: return
         val id = sampleIds[sound] ?: return
         if (readyIds[id] != true) return
         runCatching {
-            val vol = volume.coerceIn(0.05f, 1.0f)
-            pool.play(id, vol, vol, 1, 0, rate.coerceIn(0.5f, 2.0f))
+            val lVol = leftVolume.coerceIn(0.05f, 1.0f)
+            val rVol = rightVolume.coerceIn(0.05f, 1.0f)
+            pool.play(id, lVol, rVol, 1, 0, rate.coerceIn(0.5f, 2.0f))
         }
     }
 

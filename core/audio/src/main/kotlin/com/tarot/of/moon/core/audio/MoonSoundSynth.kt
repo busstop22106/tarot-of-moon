@@ -21,6 +21,7 @@ enum class MoonSoundId(
     CARD_FLIP("card_flip.wav", R.raw.sfx_card_flip),
     READING_SEAL("reading_seal.wav", R.raw.sfx_reading_seal),
     SOFT_TOUCH("soft_touch.wav", R.raw.sfx_soft_touch),
+    CARD_SCROLL_TICK("card_tick.wav", R.raw.sfx_card_tick),
 }
 
 /**
@@ -40,6 +41,7 @@ object MoonSoundSynth {
         MoonSoundId.CARD_FLIP -> renderCardFlip()
         MoonSoundId.READING_SEAL -> renderReadingSeal()
         MoonSoundId.SOFT_TOUCH -> renderSoftTouch()
+        MoonSoundId.CARD_SCROLL_TICK -> renderSoftTouch()
     }
 
     fun writeWavFile(samples: ShortArray, target: File) {

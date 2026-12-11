@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,8 @@ import com.tarot.of.moon.core.domain.DeckEntry
 import com.tarot.of.moon.core.domain.DrawnCard
 import com.tarot.of.moon.core.domain.ReadingIntention
 import com.tarot.of.moon.core.domain.SpreadPosition
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.abs
 
 @Composable
@@ -127,6 +130,31 @@ fun CardDrawScreen(
                 ),
             )
         }
+    }
+
+    // Tactile luxury cardstock flick sound while scrolling through the 78-card lunar arc
+    LaunchedEffect(listState, isShuffling) {
+        if (isShuffling) return@LaunchedEffect
+        var prevCenteredIndex: Int? = null
+        snapshotFlow {
+            if (!listState.isScrollInProgress || fanProgress.value <= 0.65f) {
+                null
+            } else {
+                val layout = listState.layoutInfo
+                val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) * 0.5f
+                layout.visibleItemsInfo.minByOrNull { item ->
+                    abs((item.offset + item.size * 0.5f) - viewportCenter)
+                }?.index
+            }
+        }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { centeredIdx ->
+                if (prevCenteredIndex != null && centeredIdx != prevCenteredIndex) {
+                    moonAudio.playCardScrollTick()
+                }
+                prevCenteredIndex = centeredIdx
+            }
     }
 
     val promptText = intention.drawPrompt(selectedCards.size)
