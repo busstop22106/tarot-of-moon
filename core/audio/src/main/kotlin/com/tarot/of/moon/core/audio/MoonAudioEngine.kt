@@ -319,13 +319,18 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     override fun playCardPick(slotIndex: Int) {
-        // Ascending D Major triad across the 3 card picks: D, E, F#
-        val rate = when (slotIndex.coerceIn(0, 2)) {
-            0 -> 1.000f
-            1 -> 1.122f
-            else -> 1.260f
+        // Pure silk card-dealing slide onto velvet slots 1 -> 2 -> 3 (no ascending melodic pitch)
+        val (lVol, rVol, rate) = when (slotIndex.coerceIn(0, 2)) {
+            0 -> Triple(0.88f, 0.76f, 0.98f)
+            1 -> Triple(0.84f, 0.84f, 1.00f)
+            else -> Triple(0.76f, 0.88f, 1.02f)
         }
-        playInternal(MoonSoundId.CARD_PICK, volume = 0.84f, rate = rate)
+        playInternalStereo(
+            sound = MoonSoundId.CARD_PICK,
+            leftVolume = lVol,
+            rightVolume = rVol,
+            rate = rate,
+        )
     }
 
     override fun playCardFlip() {
