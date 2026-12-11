@@ -500,8 +500,13 @@ fun SanctuaryScreen(
                 .padding(top = outerBottomDp - 24.dp)
                 .zIndex(5f),
         ) {
-            val pillSurfaceColor = lerp(moonTheme.uiAccentPrimary, Color(0xFFFFF8EA), 0.16f)
-            val pillInkColor = Color(0xFF10142A)
+            val baseTwilight = lerp(
+                moonTheme.skyStops.getOrElse(2) { moonTheme.uiGlassSurface },
+                moonTheme.mistColor,
+                0.38f,
+            )
+            val pillSurfaceColor = lerp(baseTwilight, moonTheme.uiAccentPrimary, 0.14f).copy(alpha = 0.94f)
+            val pillBorderColor = moonTheme.uiAccentPrimary.copy(alpha = 0.68f)
             // Generous inner margin inside AnimatedVisibility prevents horizontal nudge & shadow from clipping
             Box(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
@@ -511,37 +516,37 @@ fun SanctuaryScreen(
                     onClick = onDismissSwipeHint,
                     shape = CircleShape,
                     color = pillSurfaceColor,
-                    border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.72f)),
-                    shadowElevation = 10.dp,
+                    border = BorderStroke(1.dp, pillBorderColor),
+                    shadowElevation = 6.dp,
                     modifier = Modifier.graphicsLayer {
                         translationX = (sin(starClockState.value * 4f) * 3.5f).dp.toPx()
                         clip = false
                     },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = "‹",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = pillInkColor.copy(alpha = 0.80f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = moonTheme.uiAccentPrimary,
                         )
                         Text(
-                            text = "좌우로 밀어 운세를 선택하세요",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.3.sp,
+                            text = "좌우로 밀어 궁금한 운세를 선택하세요",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.4.sp,
                             maxLines = 1,
-                            color = pillInkColor,
+                            color = moonTheme.uiTextCream,
                         )
                         Text(
                             text = "›",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = pillInkColor.copy(alpha = 0.80f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = moonTheme.uiAccentPrimary,
                         )
                     }
                 }
