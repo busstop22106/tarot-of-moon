@@ -45,11 +45,11 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
 
     private val soundPool: SoundPool? = runCatching {
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         SoundPool.Builder()
-            .setMaxStreams(6)
+            .setMaxStreams(8)
             .setAudioAttributes(attrs)
             .build().apply {
                 setOnLoadCompleteListener { _, sampleId, status ->
@@ -67,22 +67,17 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     private fun prepareAsync() {
         val pool = soundPool ?: return
         scope.launch {
-            for (staleName in listOf("moon_sfx_v1", "moon_sfx_v2", "moon_sfx_v3", "moon_sfx_v4", "moon_sfx_v5")) {
+            // Clean up legacy synthesized WAV cache directories from v1..v6
+            for (staleName in listOf("moon_sfx_v1", "moon_sfx_v2", "moon_sfx_v3", "moon_sfx_v4", "moon_sfx_v5", "moon_sfx_v6")) {
                 val staleDir = File(appContext.cacheDir, staleName)
                 if (staleDir.exists()) {
                     staleDir.deleteRecursively()
                 }
             }
-            val sfxDir = File(appContext.cacheDir, "moon_sfx_v6")
-            sfxDir.mkdirs()
+            // Load studio-mastered CC0 acoustic FLAC resources directly from res/raw
             MoonSoundId.entries.forEach { sound ->
                 runCatching {
-                    val file = File(sfxDir, sound.fileName)
-                    if (!file.exists() || file.length() <= 44L) {
-                        val pcm = MoonSoundSynth.synthesize(sound)
-                        MoonSoundSynth.writeWavFile(pcm, file)
-                    }
-                    val id = pool.load(file.absolutePath, 1)
+                    val id = pool.load(appContext, sound.rawResId, 1)
                     if (id > 0) {
                         sampleIds[sound] = id
                     }
@@ -99,36 +94,37 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             2 -> 1.260f
             else -> 1.498f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.68f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.78f, rate = rate)
     }
 
     override fun playPortalZoom() {
-        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.78f, rate = 1.0f)
+        playInternal(MoonSoundId.PORTAL_ZOOM, volume = 0.84f, rate = 1.0f)
     }
 
     override fun playShuffleWeave() {
-        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.56f, rate = 1.0f)
+        playInternal(MoonSoundId.SHUFFLE_WEAVE, volume = 0.82f, rate = 1.0f)
     }
 
     override fun playCardPick(slotIndex: Int) {
+        // Ascending D Major triad across the 3 card picks: D, E, F#
         val rate = when (slotIndex.coerceIn(0, 2)) {
-            0 -> 0.94f
-            1 -> 1.06f
-            else -> 1.20f
+            0 -> 1.000f
+            1 -> 1.122f
+            else -> 1.260f
         }
-        playInternal(MoonSoundId.CARD_PICK, volume = 0.76f, rate = rate)
+        playInternal(MoonSoundId.CARD_PICK, volume = 0.84f, rate = rate)
     }
 
     override fun playCardFlip() {
-        playInternal(MoonSoundId.CARD_FLIP, volume = 0.78f, rate = 1.0f)
+        playInternal(MoonSoundId.CARD_FLIP, volume = 0.86f, rate = 1.0f)
     }
 
     override fun playReadingSeal() {
-        playInternal(MoonSoundId.READING_SEAL, volume = 0.80f, rate = 1.0f)
+        playInternal(MoonSoundId.READING_SEAL, volume = 0.84f, rate = 1.0f)
     }
 
     override fun playSoftTouch() {
-        playInternal(MoonSoundId.SOFT_TOUCH, volume = 0.55f, rate = 1.0f)
+        playInternal(MoonSoundId.SOFT_TOUCH, volume = 0.58f, rate = 1.0f)
     }
 
     private fun playInternal(sound: MoonSoundId, volume: Float, rate: Float) {

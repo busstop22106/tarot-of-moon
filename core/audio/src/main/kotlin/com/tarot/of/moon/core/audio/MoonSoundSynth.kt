@@ -10,14 +10,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-enum class MoonSoundId(val fileName: String) {
-    CHAPTER_ROTATE("chapter_rotate.wav"),
-    PORTAL_ZOOM("portal_zoom.wav"),
-    SHUFFLE_WEAVE("shuffle_weave.wav"),
-    CARD_PICK("card_pick.wav"),
-    CARD_FLIP("card_flip.wav"),
-    READING_SEAL("reading_seal.wav"),
-    SOFT_TOUCH("soft_touch.wav"),
+enum class MoonSoundId(
+    val fileName: String,
+    val rawResId: Int,
+) {
+    CHAPTER_ROTATE("chapter_rotate.wav", R.raw.sfx_chapter_rotate),
+    PORTAL_ZOOM("portal_zoom.wav", R.raw.sfx_portal_zoom),
+    SHUFFLE_WEAVE("shuffle_weave.wav", R.raw.sfx_shuffle_weave),
+    CARD_PICK("card_pick.wav", R.raw.sfx_card_pick),
+    CARD_FLIP("card_flip.wav", R.raw.sfx_card_flip),
+    READING_SEAL("reading_seal.wav", R.raw.sfx_reading_seal),
+    SOFT_TOUCH("soft_touch.wav", R.raw.sfx_soft_touch),
 }
 
 /**
