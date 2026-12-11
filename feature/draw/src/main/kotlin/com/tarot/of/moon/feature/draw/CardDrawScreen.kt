@@ -406,8 +406,12 @@ fun CardDrawScreen(
                     )
                     val activeDragLiftPx = if (isLifting) rawDragLiftPx else settledDragLiftPx
                     val liftThresholdPx = with(density) { 42.dp.toPx() }
-                    val maxLiftPx = with(density) { 82.dp.toPx() }
+                    val maxLiftPx = with(density) { 108.dp.toPx() }
                     val liftFraction = (-activeDragLiftPx / liftThresholdPx).coerceIn(0f, 1.25f)
+                    val targetAlpha = if (isAlreadyPicked) 0.16f else (1f - absDist * 0.12f).coerceIn(0.45f, 1f)
+                    val outerFade = if (absDist > 1.5f) (fan * 3.2f).coerceIn(0f, 1f) else 1f
+                    val baseCardAlpha = (1f + (targetAlpha - 1f) * fan) * outerFade
+                    val liftedCardAlpha = baseCardAlpha + (1f - baseCardAlpha) * liftFraction.coerceIn(0f, 1f)
 
                     Box(
                         modifier = Modifier
@@ -423,9 +427,8 @@ fun CardDrawScreen(
                                 val s = 1.10f + (targetScale - 1.10f) * fan
                                 scaleX = s
                                 scaleY = s
-                                val targetAlpha = if (isAlreadyPicked) 0.16f else (1f - absDist * 0.12f).coerceIn(0.45f, 1f)
-                                val outerFade = if (absDist > 1.5f) (fan * 3.2f).coerceIn(0f, 1f) else 1f
-                                alpha = (1f + (targetAlpha - 1f) * fan) * outerFade
+                                // Keep outer alpha strictly 1f so Android never allocates an offscreen layer that clips lifted children
+                                clip = false
                             }
                             .pointerInput(entry.card.id) {
                                 awaitEachGesture {
@@ -523,13 +526,15 @@ fun CardDrawScreen(
                                     translationY = activeDragLiftPx
                                     scaleX = liftScale
                                     scaleY = liftScale
+                                    alpha = liftedCardAlpha
+                                    clip = false
                                 }
                                 .then(
                                     if (highlightAlpha > 0f) {
                                         Modifier.border(
                                             width = if (liftFraction >= 1f) 1.8.dp else 1.2.dp,
                                             color = theme.uiAccentPrimary.copy(alpha = highlightAlpha),
-                                            shape = RoundedCornerShape(10.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                         )
                                     } else {
                                         Modifier
