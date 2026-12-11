@@ -2,12 +2,17 @@ package com.tarot.of.moon.core.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.SoundPool
 import android.util.Log
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -43,6 +48,12 @@ val LocalMoonAudio = staticCompositionLocalOf<MoonAudioController> { NoOpMoonAud
 
 class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
 
+    companion object {
+        private const val TAG = "MoonAudioEngine"
+        private const val BGM_BASE_VOLUME = 0.38f
+        private const val BGM_DUCKED_VOLUME = 0.14f
+    }
+
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sampleIds = ConcurrentHashMap<MoonSoundId, Int>()
@@ -50,8 +61,62 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     private val lastTickNanos = AtomicLong(0L)
     private val tickStep = AtomicInteger(0)
 
+    private val audioManager: AudioManager? =
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
     @Volatile
     var isEnabled: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            syncBgmState()
+        }
+
+    @Volatile
+    private var isAppInForeground: Boolean = false
+
+    @Volatile
+    private var isDucked: Boolean = false
+
+    @Volatile
+    private var isReleased: Boolean = false
+
+    private val bgmLock = Any()
+    private var bgmPlayer: MediaPlayer? = null
+    private var bgmCurrentVolume: Float = 0f
+    private var bgmFadeJob: Job? = null
+
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                isDucked = false
+                if (isEnabled && isAppInForeground && !isReleased) {
+                    startOrResumeBgm(fadeDurationMs = 700L)
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                isDucked = true
+                fadeBgmTo(BGM_DUCKED_VOLUME, durationMs = 260L, pauseAtEnd = false)
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                isDucked = false
+                fadeBgmTo(0f, durationMs = 220L, pauseAtEnd = true)
+            }
+        }
+    }
+
+    private val bgmAudioAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_GAME)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+    private val audioFocusRequest: AudioFocusRequest =
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(bgmAudioAttributes)
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener(focusChangeListener)
+            .build()
 
     private val soundPool: SoundPool? = runCatching {
         val attrs = AudioAttributes.Builder()
@@ -72,6 +137,112 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
 
     init {
         prepareAsync()
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        if (isAppInForeground == inForeground) return
+        isAppInForeground = inForeground
+        syncBgmState()
+    }
+
+    private fun syncBgmState() {
+        if (isReleased) return
+        if (isEnabled && isAppInForeground) {
+            startOrResumeBgm(fadeDurationMs = 1200L)
+        } else {
+            fadeBgmTo(0f, durationMs = 280L, pauseAtEnd = true)
+            abandonFocusQuietly()
+        }
+    }
+
+    private fun ensureBgmPlayerLocked(): MediaPlayer? {
+        bgmPlayer?.let { return it }
+        return runCatching {
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(bgmAudioAttributes)
+            appContext.resources.openRawResourceFd(R.raw.bgm_moon_sanctuary).use { afd ->
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            mp.isLooping = true
+            mp.prepare()
+            mp.setVolume(0f, 0f)
+            bgmCurrentVolume = 0f
+            mp.setOnErrorListener { _, what, extra ->
+                Log.w(TAG, "BGM MediaPlayer error what=$what extra=$extra")
+                synchronized(bgmLock) {
+                    runCatching { bgmPlayer?.release() }
+                    bgmPlayer = null
+                    bgmCurrentVolume = 0f
+                }
+                true
+            }
+            bgmPlayer = mp
+            mp
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to initialize BGM MediaPlayer", err)
+        }.getOrNull()
+    }
+
+    private fun startOrResumeBgm(fadeDurationMs: Long) {
+        scope.launch {
+            if (isReleased || !isEnabled || !isAppInForeground) return@launch
+            val focusResult = runCatching {
+                audioManager?.requestAudioFocus(audioFocusRequest)
+            }.getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return@launch
+
+            val started = synchronized(bgmLock) {
+                if (isReleased || !isEnabled || !isAppInForeground) return@synchronized false
+                val mp = ensureBgmPlayerLocked() ?: return@synchronized false
+                runCatching {
+                    if (!mp.isPlaying) {
+                        mp.setVolume(bgmCurrentVolume, bgmCurrentVolume)
+                        mp.start()
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+            if (started) {
+                val target = if (isDucked) BGM_DUCKED_VOLUME else BGM_BASE_VOLUME
+                fadeBgmTo(target, durationMs = fadeDurationMs, pauseAtEnd = false)
+            }
+        }
+    }
+
+    private fun fadeBgmTo(targetVolume: Float, durationMs: Long, pauseAtEnd: Boolean) {
+        bgmFadeJob?.cancel()
+        bgmFadeJob = scope.launch {
+            val steps = (durationMs / 30L).coerceAtLeast(1L).toInt()
+            val startVol = synchronized(bgmLock) { bgmCurrentVolume }
+            for (step in 1..steps) {
+                if (isReleased) return@launch
+                val fraction = step.toFloat() / steps.toFloat()
+                // Smooth ease-in-out curve for gentle volume bloom/recede
+                val eased = fraction * fraction * (3f - 2f * fraction)
+                val vol = (startVol + (targetVolume - startVol) * eased).coerceIn(0f, 1f)
+                synchronized(bgmLock) {
+                    bgmCurrentVolume = vol
+                    runCatching { bgmPlayer?.setVolume(vol, vol) }
+                }
+                if (step < steps) delay(30L)
+            }
+            if (pauseAtEnd) {
+                synchronized(bgmLock) {
+                    bgmCurrentVolume = 0f
+                    runCatching {
+                        val mp = bgmPlayer
+                        if (mp != null && mp.isPlaying) {
+                            mp.setVolume(0f, 0f)
+                            mp.pause()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun abandonFocusQuietly() {
+        runCatching { audioManager?.abandonAudioFocusRequest(audioFocusRequest) }
     }
 
     private fun prepareAsync() {
@@ -102,24 +273,30 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
                     if (id > 0) {
                         sampleIds[sound] = id
                     } else {
-                        Log.w("MoonAudioEngine", "Failed to load sound ${sound.name}")
+                        Log.w(TAG, "Failed to load sound ${sound.name}")
                     }
                 }.onFailure { err ->
-                    Log.w("MoonAudioEngine", "Error loading sound ${sound.name}", err)
+                    Log.w(TAG, "Error loading sound ${sound.name}", err)
                 }
             }
         }
     }
 
     override fun playChapterStep(chapterIndex: Int) {
-        // Mysterious nocturnal minor-pentatonic Glass Harp steps: C, D, F, G
-        val rate = when (chapterIndex.coerceIn(0, 3)) {
-            0 -> 0.891f
-            1 -> 1.000f
-            2 -> 1.189f
-            else -> 1.335f
+        // Monument Valley-inspired hollow-wood & moonlight bloom locked to the BGM's Bm9/Dmaj9 key.
+        // Constant nocturnal pitch (no ascending staircase) with subtle stereo spatial warmth.
+        val (lVol, rVol) = when (chapterIndex.coerceIn(0, 3)) {
+            0 -> 0.86f to 0.80f
+            1 -> 0.84f to 0.84f
+            2 -> 0.80f to 0.86f
+            else -> 0.84f to 0.84f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.90f, rate = rate)
+        playInternalStereo(
+            sound = MoonSoundId.CHAPTER_ROTATE,
+            leftVolume = lVol,
+            rightVolume = rVol,
+            rate = 1.0f,
+        )
     }
 
     override fun playPortalZoom() {
@@ -212,6 +389,19 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
     }
 
     fun release() {
+        isReleased = true
+        bgmFadeJob?.cancel()
+        synchronized(bgmLock) {
+            runCatching {
+                bgmPlayer?.stop()
+            }
+            runCatching {
+                bgmPlayer?.release()
+            }
+            bgmPlayer = null
+        }
+        abandonFocusQuietly()
         runCatching { soundPool?.release() }
+        scope.cancel()
     }
 }

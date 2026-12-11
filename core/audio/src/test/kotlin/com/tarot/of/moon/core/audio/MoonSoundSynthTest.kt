@@ -49,4 +49,14 @@ class MoonSoundSynthTest {
             assertEquals("Expected FLAC header for $name", "fLaC", String(header))
         }
     }
+
+    @Test
+    fun sanctuaryBgmResourceExistsAndHasValidM4aHeader() {
+        val bgmFile = File("src/main/res/raw/bgm_moon_sanctuary.m4a")
+        assertTrue("Missing sanctuary BGM resource: ${bgmFile.absolutePath}", bgmFile.exists())
+        assertTrue("BGM file too small", bgmFile.length() > 100_000L)
+        assertTrue("BGM file unexpectedly huge", bgmFile.length() < 2_000_000L)
+        val header = bgmFile.inputStream().use { stream -> ByteArray(8).also { stream.read(it) } }
+        assertEquals("Expected MP4/M4A ftyp box header", "ftyp", String(header.copyOfRange(4, 8)))
+    }
 }

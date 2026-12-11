@@ -77,7 +77,7 @@ android {
   }
 
   androidResources {
-    noCompress += listOf("flac")
+    noCompress += listOf("flac", "m4a")
   }
 
   packaging {

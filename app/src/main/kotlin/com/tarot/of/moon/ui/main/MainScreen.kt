@@ -90,19 +90,32 @@ fun MoonTarotRoot(
     var performanceProfile by remember(appContext) {
         mutableStateOf(MoonPerformanceProfile.detect(appContext))
     }
+    val audioEngine = remember(appContext) { AndroidMoonAudioEngine(appContext) }
+    audioEngine.isEnabled = appSettings.soundEnabled
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, viewModel, appContext) {
+    DisposableEffect(lifecycleOwner, viewModel, appContext, audioEngine) {
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            audioEngine.setAppInForeground(true)
+        }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshPurchasesSilently()
-                performanceProfile = MoonPerformanceProfile.detect(appContext)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.refreshPurchasesSilently()
+                    performanceProfile = MoonPerformanceProfile.detect(appContext)
+                    audioEngine.setAppInForeground(true)
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    audioEngine.setAppInForeground(false)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            audioEngine.setAppInForeground(false)
+        }
     }
-    val audioEngine = remember(appContext) { AndroidMoonAudioEngine(appContext) }
-    audioEngine.isEnabled = appSettings.soundEnabled
     DisposableEffect(audioEngine) {
         onDispose { audioEngine.release() }
     }
