@@ -119,7 +119,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             2 -> 1.122f
             else -> 1.260f
         }
-        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.84f, rate = rate)
+        playInternal(MoonSoundId.CHAPTER_ROTATE, volume = 0.96f, rate = rate)
     }
 
     override fun playPortalZoom() {
