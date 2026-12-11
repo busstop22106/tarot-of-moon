@@ -342,6 +342,67 @@ fun SettingsSoundNoteIcon(
 }
 
 @Composable
+fun SettingsSfxWaveIcon(
+    enabled: Boolean,
+    tint: Color = MoonColors.MoonCream,
+    size: Dp = 28.dp,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val color = if (enabled) tint else tint.copy(alpha = 0.45f)
+        val strokePx = 1.7.dp.toPx()
+
+        // Minimalist geometric speaker cone + twin celestial sound ripples
+        val cone = Path().apply {
+            moveTo(w * 0.17f, h * 0.41f)
+            lineTo(w * 0.32f, h * 0.41f)
+            lineTo(w * 0.50f, h * 0.25f)
+            lineTo(w * 0.50f, h * 0.75f)
+            lineTo(w * 0.32f, h * 0.59f)
+            lineTo(w * 0.17f, h * 0.59f)
+            close()
+        }
+        drawPath(
+            path = cone,
+            color = color,
+            style = Stroke(width = strokePx, join = StrokeJoin.Round, cap = StrokeCap.Round),
+        )
+
+        // Inner & outer acoustic wave arcs
+        drawArc(
+            color = color,
+            startAngle = -42f,
+            sweepAngle = 84f,
+            useCenter = false,
+            topLeft = Offset(w * 0.48f, h * 0.34f),
+            size = Size(w * 0.22f, h * 0.32f),
+            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = color,
+            startAngle = -46f,
+            sweepAngle = 92f,
+            useCenter = false,
+            topLeft = Offset(w * 0.55f, h * 0.22f),
+            size = Size(w * 0.30f, h * 0.56f),
+            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+        )
+
+        if (!enabled) {
+            drawLine(
+                color = MoonColors.DustyRose,
+                start = Offset(w * 0.18f, h * 0.82f),
+                end = Offset(w * 0.82f, h * 0.18f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
 fun SettingsResetArrowIcon(
     tint: Color = MoonColors.MoonCream,
     size: Dp = 28.dp,

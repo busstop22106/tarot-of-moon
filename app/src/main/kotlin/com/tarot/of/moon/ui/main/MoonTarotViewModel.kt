@@ -159,6 +159,12 @@ class MoonTarotViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setBgmEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateSettings { it.copy(bgmEnabled = enabled) }
+        }
+    }
+
     fun setSoundEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateSettings { it.copy(soundEnabled = enabled) }

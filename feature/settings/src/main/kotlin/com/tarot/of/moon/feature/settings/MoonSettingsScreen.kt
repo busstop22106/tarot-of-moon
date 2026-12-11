@@ -36,6 +36,7 @@ import com.tarot.of.moon.core.designsystem.components.MoonConfirmDialog
 import com.tarot.of.moon.core.designsystem.components.SettingsAppVersionIcon
 import com.tarot.of.moon.core.designsystem.components.SettingsPrivacyShieldIcon
 import com.tarot.of.moon.core.designsystem.components.SettingsResetArrowIcon
+import com.tarot.of.moon.core.designsystem.components.SettingsSfxWaveIcon
 import com.tarot.of.moon.core.designsystem.components.SettingsSoundNoteIcon
 import com.tarot.of.moon.core.designsystem.components.SettingsThemeCrescentIcon
 import com.tarot.of.moon.core.designsystem.theme.DisplaySerif
@@ -78,6 +79,7 @@ private fun rememberMoonAppVersionName(): String {
 fun MoonSettingsScreen(
     settings: MoonAppSettings,
     savedCount: Int,
+    onToggleBgm: (Boolean) -> Unit = {},
     onToggleSound: (Boolean) -> Unit,
     onOpenThemes: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit = {},
@@ -126,18 +128,29 @@ fun MoonSettingsScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SettingsMinimalItem(
-                label = if (settings.soundEnabled) "소리 켜짐" else "소리 꺼짐",
+                label = if (settings.bgmEnabled) "배경음 켜짐" else "배경음 꺼짐",
+                labelColor = if (settings.bgmEnabled) theme.uiTextCream else MoonColors.MoonMuted,
+                onClick = {
+                    val next = !settings.bgmEnabled
+                    onToggleBgm(next)
+                    moonAudio.playSoftTouch()
+                },
+                icon = { SettingsSoundNoteIcon(enabled = settings.bgmEnabled, size = 28.dp) },
+            )
+
+            SettingsMinimalItem(
+                label = if (settings.soundEnabled) "효과음 켜짐" else "효과음 꺼짐",
                 labelColor = if (settings.soundEnabled) theme.uiTextCream else MoonColors.MoonMuted,
                 onClick = {
                     val next = !settings.soundEnabled
                     onToggleSound(next)
                     if (next) moonAudio.playSoftTouch()
                 },
-                icon = { SettingsSoundNoteIcon(enabled = settings.soundEnabled, size = 28.dp) },
+                icon = { SettingsSfxWaveIcon(enabled = settings.soundEnabled, size = 28.dp) },
             )
 
             SettingsMinimalItem(

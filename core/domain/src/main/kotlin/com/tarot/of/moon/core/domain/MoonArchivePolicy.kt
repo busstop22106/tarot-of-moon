@@ -6,6 +6,7 @@ import kotlin.math.roundToInt
 @Serializable
 data class MoonAppSettings(
     val allowReversedCards: Boolean = true,
+    val bgmEnabled: Boolean = false,
     val soundEnabled: Boolean = true,
     val hapticEnabled: Boolean = false,
     val preferDailyCardFooter: Boolean = false,

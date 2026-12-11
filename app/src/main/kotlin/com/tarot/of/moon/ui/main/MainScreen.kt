@@ -91,7 +91,8 @@ fun MoonTarotRoot(
         mutableStateOf(MoonPerformanceProfile.detect(appContext))
     }
     val audioEngine = remember(appContext) { AndroidMoonAudioEngine(appContext) }
-    audioEngine.isEnabled = appSettings.soundEnabled
+    audioEngine.isBgmEnabled = appSettings.bgmEnabled
+    audioEngine.isSfxEnabled = appSettings.soundEnabled
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel, appContext, audioEngine) {
         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -266,7 +267,14 @@ fun MoonTarotRoot(
                 MoonRoute.SETTINGS -> MoonSettingsScreen(
                     settings = appSettings,
                     savedCount = savedReadings.size,
-                    onToggleSound = viewModel::setSoundEnabled,
+                    onToggleBgm = { enabled ->
+                        audioEngine.isBgmEnabled = enabled
+                        viewModel.setBgmEnabled(enabled)
+                    },
+                    onToggleSound = { enabled ->
+                        audioEngine.isSfxEnabled = enabled
+                        viewModel.setSoundEnabled(enabled)
+                    },
                     onOpenThemes = { viewModel.openThemes(MoonRoute.SETTINGS) },
                     onOpenPrivacyPolicy = viewModel::openPrivacyPolicy,
                     onClearAllReadings = viewModel::clearAllArchiveReadings,

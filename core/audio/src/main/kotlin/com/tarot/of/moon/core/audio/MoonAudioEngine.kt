@@ -65,12 +65,15 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
         appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     @Volatile
-    var isEnabled: Boolean = true
+    var isBgmEnabled: Boolean = false
         set(value) {
             if (field == value) return
             field = value
             syncBgmState()
         }
+
+    @Volatile
+    var isSfxEnabled: Boolean = true
 
     @Volatile
     private var isAppInForeground: Boolean = false
@@ -90,7 +93,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
         when (focusChange) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 isDucked = false
-                if (isEnabled && isAppInForeground && !isReleased) {
+                if (isBgmEnabled && isAppInForeground && !isReleased) {
                     startOrResumeBgm(fadeDurationMs = 700L)
                 }
             }
@@ -147,7 +150,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
 
     private fun syncBgmState() {
         if (isReleased) return
-        if (isEnabled && isAppInForeground) {
+        if (isBgmEnabled && isAppInForeground) {
             startOrResumeBgm(fadeDurationMs = 1200L)
         } else {
             fadeBgmTo(0f, durationMs = 280L, pauseAtEnd = true)
@@ -185,14 +188,14 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
 
     private fun startOrResumeBgm(fadeDurationMs: Long) {
         scope.launch {
-            if (isReleased || !isEnabled || !isAppInForeground) return@launch
+            if (isReleased || !isBgmEnabled || !isAppInForeground) return@launch
             val focusResult = runCatching {
                 audioManager?.requestAudioFocus(audioFocusRequest)
             }.getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
             if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_FAILED) return@launch
 
             val started = synchronized(bgmLock) {
-                if (isReleased || !isEnabled || !isAppInForeground) return@synchronized false
+                if (isReleased || !isBgmEnabled || !isAppInForeground) return@synchronized false
                 val mp = ensureBgmPlayerLocked() ?: return@synchronized false
                 runCatching {
                     if (!mp.isPlaying) {
@@ -382,7 +385,7 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
         rightVolume: Float,
         rate: Float,
     ) {
-        if (!isEnabled) return
+        if (!isSfxEnabled) return
         val pool = soundPool ?: return
         val id = sampleIds[sound] ?: return
         if (readyIds[id] != true) return

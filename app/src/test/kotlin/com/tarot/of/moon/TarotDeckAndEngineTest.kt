@@ -158,6 +158,8 @@ class TarotDeckAndEngineTest {
         val hundredReadings = ninetyNine + LocalTarotEngine.buildReading(drawn, ReadingIntention.LOVE).copy(id = "r-100")
 
         assertEquals(100, MoonArchivePolicy.MAX_ARCHIVE_COUNT)
+        assertEquals(false, MoonAppSettings().bgmEnabled)
+        assertEquals(true, MoonAppSettings().soundEnabled)
         assertEquals(false, MoonAppSettings().hapticEnabled)
         assertEquals(false, MoonAppSettings().hasSeenSwipeHint)
         assertEquals(true, MoonArchivePolicy.canSaveReading(ninetyNine, "r-100"))
