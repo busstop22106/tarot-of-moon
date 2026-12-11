@@ -425,8 +425,8 @@ fun CardDrawScreen(
                             }
                             .pointerInput(entry.card.id) {
                                 awaitEachGesture {
-                                    // requireUnconsumed = false catches taps immediately even while LazyRow stops a fling
-                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    // requireUnconsumed = true lets LazyRow consume the first touch to stop a fling naturally
+                                    val down = awaitFirstDown(requireUnconsumed = true)
                                     if (!currentCanPick) return@awaitEachGesture
 
                                     val slop = viewConfiguration.touchSlop
