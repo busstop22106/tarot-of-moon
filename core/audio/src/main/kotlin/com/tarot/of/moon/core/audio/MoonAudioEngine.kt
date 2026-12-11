@@ -3,6 +3,7 @@ package com.tarot.of.moon.core.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.util.Log
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,10 +87,25 @@ class AndroidMoonAudioEngine(context: Context) : MoonAudioController {
             // Load studio-mastered CC0 acoustic FLAC resources directly from res/raw
             MoonSoundId.entries.forEach { sound ->
                 runCatching {
-                    val id = pool.load(appContext, sound.rawResId, 1)
+                    var id = runCatching { pool.load(appContext, sound.rawResId, 1) }.getOrDefault(0)
+                    if (id <= 0) {
+                        // Defensive fallback if an APK repackager compressed the raw resource
+                        val fallbackDir = File(appContext.cacheDir, "moon_sfx_flac_v1").apply { mkdirs() }
+                        val outFile = File(fallbackDir, "${sound.name.lowercase()}.flac")
+                        if (!outFile.exists() || outFile.length() == 0L) {
+                            appContext.resources.openRawResource(sound.rawResId).use { input ->
+                                outFile.outputStream().use { output -> input.copyTo(output) }
+                            }
+                        }
+                        id = pool.load(outFile.absolutePath, 1)
+                    }
                     if (id > 0) {
                         sampleIds[sound] = id
+                    } else {
+                        Log.w("MoonAudioEngine", "Failed to load sound ${sound.name}")
                     }
+                }.onFailure { err ->
+                    Log.w("MoonAudioEngine", "Error loading sound ${sound.name}", err)
                 }
             }
         }
